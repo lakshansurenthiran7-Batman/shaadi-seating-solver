@@ -10,6 +10,19 @@ This runs the real **AWS Lambda** functions and the real **AWS Step Functions** 
 
 The website's **Live on AWS** section and `npm run local:demo` both talk to this local workflow.
 
+## One-time setup on a Mac
+
+In **Terminal**:
+
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"   # only if you don't have Homebrew
+brew install --cask docker
+brew install aws-sam-cli node git
+open -a Docker
+```
+
+Wait until Docker Desktop says **Engine running**. On an Apple Silicon Mac (M1–M4), the Lambda and Step Functions Local images run through Docker's built-in Intel emulation, so the first run is a little slower.
+
 ## One-time setup (Windows, macOS or Linux)
 
 1. **Docker Desktop**: https://www.docker.com/products/docker-desktop/ — install it and start it.

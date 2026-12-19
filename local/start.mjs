@@ -66,7 +66,8 @@ if (!SKIP_INFRA) {
 
   say(`Starting AWS Step Functions Local on port ${SFN_PORT} …`);
   spawnSync('docker', ['rm', '-f', 'shaadi-sfn-local'], { stdio: 'ignore', shell: WIN });
-  const d = run('docker', ['run', '-d', '--name', 'shaadi-sfn-local', '-p', `${SFN_PORT}:8083`, '--add-host=host.docker.internal:host-gateway',
+  // --platform: the image is built for Intel/AMD; Docker Desktop runs it on Apple Silicon Macs too.
+  const d = run('docker', ['run', '-d', '--platform', 'linux/amd64', '--name', 'shaadi-sfn-local', '-p', `${SFN_PORT}:8083`, '--add-host=host.docker.internal:host-gateway',
     '-e', `LAMBDA_ENDPOINT=http://host.docker.internal:${LAMBDA_PORT}`, '-e', `AWS_DEFAULT_REGION=${REGION}`, '-e', `AWS_ACCOUNT_ID=${ACCOUNT}`,
     'amazon/aws-stepfunctions-local']);
   if (d.status !== 0) fail('Could not start Step Functions Local in Docker.');
