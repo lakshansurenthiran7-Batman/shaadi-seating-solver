@@ -6,6 +6,14 @@ import { guestsPage } from './guests';
 import { seatingPage } from './seating';
 import { PORTAL_CSS } from './portal-css';
 
+// ---------- Which site ----------
+// Two sites share one set of data: the client site (index.html: 3D hall + booking portal for families)
+// and the admin site (admin.html, or the client page opened with {site:'admin'} as embed input) for the hall owner.
+declare const claude: { use(n: string): Promise<any> } | undefined;
+let ADMIN = document.documentElement.dataset.site === 'admin';
+export const adminSite = () => ADMIN;
+const homeRoute = () => (ADMIN ? (store.me ? 'admin' : 'login') : store.me ? 'my' : 'halls');
+
 // ---------- Shell ----------
 
 const portal = h('div', { id: 'portal', hidden: true },
@@ -33,10 +41,11 @@ function drawNav() {
   const r = location.hash.slice(1);
   const me = store.me;
   const L = (href: string, text: string) => h('a', { href: '#' + href, class: r === href ? 'on' : '' }, text);
-  const links: Node[] = [h('a', { href: '#top' }, 'Home'), L('halls', 'Halls')];
-  if (me) {
-    links.push(L('my', 'My bookings'));
-    if (me.isAdmin) links.push(L('admin', 'Dashboard'), L('admin-bookings', 'Requests'), L('admin-halls', me.isSuper ? 'Halls' : 'My halls'), L('admin-payments', 'Payments'));
+  (portal.querySelector('.logo') as HTMLAnchorElement).href = ADMIN ? '#admin' : '#top';
+  const links: Node[] = ADMIN ? [] : [h('a', { href: '#top' }, 'Home'), L('halls', 'Halls')];
+  if (me && !ADMIN) links.push(L('my', 'My bookings'));
+  if (me && ADMIN && me.isAdmin) {
+    links.push(L('admin', 'Dashboard'), L('admin-bookings', 'Requests'), L('admin-halls', me.isSuper ? 'Halls' : 'My halls'), L('admin-payments', 'Payments'));
     if (me.isSuper) links.push(L('admin-users', 'Users'), L('admin-audit', 'Audit log'));
   }
   $('#plinks')!.replaceChildren(...links);
@@ -64,19 +73,26 @@ async function refreshUnread() {
 // ---------- Router ----------
 
 type Route = { re: RegExp; page: (...a: string[]) => Promise<void> | void; auth?: 'user' | 'admin' | 'super' };
-const routes: Route[] = [
-  { re: /^login$/, page: loginPage }, { re: /^signup$/, page: signupPage }, { re: /^verify$/, page: verifyPage }, { re: /^forgot$/, page: forgotPage },
+const signRoutes: Route[] = [{ re: /^login$/, page: loginPage }, { re: /^signup$/, page: signupPage }, { re: /^verify$/, page: verifyPage }, { re: /^forgot$/, page: forgotPage }];
+const clientRoutes: Route[] = [
   { re: /^halls$/, page: hallsPage }, { re: /^hall-(.+)$/, page: hallPage },
-  { re: /^book-(.+)$/, page: bookPage, auth: 'user' },
-  { re: /^my$/, page: myPage, auth: 'user' }, { re: /^booking-(.+)$/, page: bookingPage, auth: 'user' },
+  { re: /^book-(.+)$/, page: bookPage, auth: 'user' }, { re: /^my$/, page: myPage, auth: 'user' },
+];
+const sharedRoutes: Route[] = [
+  { re: /^booking-(.+)$/, page: bookingPage, auth: 'user' },
   { re: /^guests-(.+)$/, page: guestsPage, auth: 'user' }, { re: /^seating-(.+)$/, page: seatingPage, auth: 'user' },
   { re: /^invoice-(.+)$/, page: invoicePage, auth: 'user' },
   { re: /^alerts$/, page: notificationsPage, auth: 'user' }, { re: /^account$/, page: profilePage, auth: 'user' },
+];
+const adminRoutes: Route[] = [
   { re: /^admin$/, page: adminDashboard, auth: 'admin' }, { re: /^admin-bookings$/, page: adminBookings, auth: 'admin' },
   { re: /^admin-halls$/, page: adminHalls, auth: 'admin' }, { re: /^admin-payments$/, page: adminPayments, auth: 'admin' },
   { re: /^admin-users$/, page: adminUsers, auth: 'super' }, { re: /^admin-audit$/, page: adminAudit, auth: 'super' },
+  { re: /^hall-(.+)$/, page: hallPage, auth: 'admin' },
 ];
-export const isPortalHash = (hash: string) => { const n = hash.replace(/^#/, ''); return n === 'portal' || routes.some((r) => r.re.test(n)); };
+// The client site has no admin pages at all; the admin site has no booking pages for families.
+const routes = () => (ADMIN ? [...signRoutes, ...adminRoutes, ...sharedRoutes] : [...signRoutes, ...clientRoutes, ...sharedRoutes]);
+export const isPortalHash = (hash: string) => { const n = hash.replace(/^#/, ''); return n === 'portal' || routes().some((r) => r.re.test(n)); };
 
 function open(on: boolean) {
   if (on === !portal.hidden) return;
@@ -89,17 +105,18 @@ function signInNeeded() { go('login'); }
 async function route() {
   leave?.(); leave = null;
   let name = location.hash.slice(1);
+  if (ADMIN && !isPortalHash(name)) return go(homeRoute());
   if (!isPortalHash(name)) return open(false);
   open(true);
-  if (name === 'portal') return go(store.me ? (store.me.isAdmin ? 'admin' : 'my') : 'halls');
+  if (name === 'portal') return go(homeRoute());
   drawNav();
-  for (const r of routes) {
+  for (const r of routes()) {
     const m = name.match(r.re);
     if (!m) continue;
     if (r.auth && !store.me) { state.next = name; return signInNeeded(); }
     if (r.auth && !store.me!.registered && !store.me!.isAdmin && name !== 'account') { state.next = name; return go('signup'); }
     if ((r.auth === 'admin' && !store.me!.isAdmin) || (r.auth === 'super' && !store.me!.isSuper))
-      return render(empty('This page is for admins', 'Your account does not have access to it.', h('a', { class: 'btn', href: '#my' }, 'My bookings')));
+      return render(empty('This site is for the hall owner', 'Your account is a customer account. Families book halls and plan their wedding on the main SHAADI site.', h('button', { class: 'btn', onclick: logOut }, 'Log out')));
     render(loading());
     try { await r.page(...m.slice(1)); } catch (e) { render(empty('Something went wrong', errText(e), h('button', { class: 'btn', onclick: () => route() }, 'Try again'))); }
     return;
@@ -119,15 +136,15 @@ async function afterSignIn() {
   await store.refreshMe(true);
   await refreshUnread();
   const next = state.next; state.next = undefined;
-  go(next ?? (store.me?.isAdmin ? 'admin' : 'my'));
+  go(next ?? homeRoute());
 }
 /** Sign in / sign up on the Claude page: the visitor's Claude account is their sign-in, and this form creates their SHAADI customer profile. */
 async function joinPage(mode: 'in' | 'up') {
   const me = store.me ?? store.account ?? null;
   const side = h('div', { class: 'joinside' },
     h('div', { class: 'eyebrow' }, 'SHAADI'),
-    h('h2', null, mode === 'in' ? 'Welcome back.' : 'Find your wedding hall.'),
-    h('ul', null, ['See halls, prices and which dates are free', 'Send a booking request and follow it live', 'Pay the advance and keep every receipt', 'Plan guests and seating in one place'].map((t) => h('li', null, t))));
+    h('h2', null, ADMIN ? 'Hall owner.' : mode === 'in' ? 'Welcome back.' : 'Find your wedding hall.'),
+    h('ul', null, (ADMIN ? ['Approve or decline booking requests', 'Add halls, prices and closed dates', 'Record payments and issue receipts', 'See bookings and revenue at a glance'] : ['See halls, prices and which dates are free', 'Send a booking request and follow it live', 'Pay the advance and keep every receipt', 'Plan guests and seating in one place']).map((t) => h('li', null, t))));
   if (!me) {
     return render(h('div', { class: 'join' }, side, h('div', { class: 'joinform' },
       h('h1', null, mode === 'in' ? 'Log in' : 'Create your account'),
@@ -136,7 +153,7 @@ async function joinPage(mode: 'in' | 'up') {
       h('div', { class: 'row' }, h('a', { class: 'btn', href: 'https://claude.ai/login', target: '_blank', rel: 'noopener' }, 'Sign in to Claude'), h('a', { class: 'btn ghost', href: '#halls' }, 'Browse halls first')))));
   }
   if (mode === 'in') {
-    if (store.me) return go(state.next ?? (store.me.isAdmin ? 'admin' : 'my'));
+    if (store.me) return go(state.next ?? homeRoute());
     const err = errBox();
     const btn: HTMLButtonElement = h('button', { class: 'btn', type: 'button', onclick: () => busy(btn, async () => {
       try {
@@ -146,12 +163,12 @@ async function joinPage(mode: 'in' | 'up') {
         if (!store.me!.registered && !store.me!.isAdmin) { toast('Logged in. Add your details to finish signing up.'); return go('signup'); }
         toast(`Welcome back${store.me!.name ? ', ' + store.me!.name.split(' ')[0] : ''}!`);
         const next = state.next; state.next = undefined;
-        go(next ?? (store.me!.isAdmin ? 'admin' : 'my'));
+        go(next ?? homeRoute());
       } catch (x) { err.textContent = errText(x); }
     }) }, 'Log in');
     return render(h('div', { class: 'join' }, side, h('div', { class: 'joinform' },
       h('h1', null, 'Log in'),
-      h('p', { class: 'mute' }, 'Log in to see your bookings, guest list, seating plan and payments.'),
+      h('p', { class: 'mute' }, ADMIN ? 'Log in to manage halls, booking requests and payments.' : 'Log in to see your bookings, guest list, seating plan and payments.'),
       h('div', { class: 'acct' }, h('span', { class: 'dot' }, (me.name || me.email || '?')[0].toUpperCase()), h('div', null, h('b', null, me.name || 'Your Claude account'), h('div', { class: 'small mute' }, me.email || 'Claude account'))),
       err, btn,
       h('p', { class: 'small mute' }, 'Not you? ', h('a', { href: 'https://claude.ai/login', target: '_blank', rel: 'noopener' }, 'Switch account on claude.ai'), '. You log in with your Claude account, which can use Google or your email.'),
@@ -180,7 +197,7 @@ async function joinPage(mode: 'in' | 'up') {
         drawNav();
         toast(first ? `Welcome to SHAADI, ${v.name.split(' ')[0]}!` : 'Profile saved.');
         const next = state.next; state.next = undefined;
-        go(next ?? (store.me?.isAdmin ? 'admin' : 'halls'));
+        go(next ?? (ADMIN ? 'admin' : 'halls'));
       } catch (x) { err.textContent = errText(x); }
     });
   });
@@ -317,14 +334,14 @@ export function hallPhoto(hall: Hall) {
 }
 
 async function hallsPage() {
-  const halls = (await store.listHalls()).filter((x) => x.enabled !== false || store.me?.isAdmin).sort((a, b) => a.name.localeCompare(b.name));
+  const halls = (await store.listHalls()).filter((x) => x.enabled !== false).sort((a, b) => a.name.localeCompare(b.name));
   render(head('Wedding halls', 'Choose your hall', 'See capacity, facilities and prices, check which dates are free, and send a booking request. The hall replies with an approval or a note.'),
     halls.length ? h('div', { class: 'grid g3' }, halls.map((x) =>
       h('a', { class: 'card hallcard', href: '#hall-' + x.id }, hallPhoto(x),
         h('div', { class: 'in' }, h('h3', null, x.name), h('p', { class: 'mute small' }, [x.city, `Up to ${x.capacity} guests`].filter(Boolean).join(' · ')),
           h('div', { class: 'tags' }, (x.facilities ?? []).slice(0, 4).map((f) => h('span', null, f))),
           h('div', { class: 'row between', style: { marginTop: 'auto' } }, h('b', null, inr(x.priceFullDay), h('span', { class: 'mute small' }, ' a full day')), x.enabled === false ? h('span', { class: 'chip s-cancelled' }, 'Hidden') : null))))
-    ) : h('div', { class: 'card' }, empty('No halls yet', store.me?.isSuper ? 'Add your first hall in the admin panel.' : 'Halls appear here once the owner adds them.', store.me?.isSuper ? h('a', { class: 'btn', href: '#admin-halls' }, 'Add a hall') : undefined)));
+    ) : h('div', { class: 'card' }, empty('No halls yet', 'Halls appear here once the owner adds them.')));
 }
 
 function calendar(hallId: string, holder: HTMLElement) {
@@ -440,7 +457,7 @@ async function bookingPage(id: string) {
     const { booking: b, payments, invoices } = got;
     const me = store.me!;
     const isOwner = b.customerOwner === me.id;
-    const isAdmin = me.isSuper || (me.isHallAdmin && (b.adminIds ?? []).includes(me.id));
+    const isAdmin = ADMIN && (me.isSuper || (me.isHallAdmin && (b.adminIds ?? []).includes(me.id)));
     const w = await store.getWedding(b);
     const due = Math.max(0, b.total - b.paid), advLeft = Math.max(0, b.advanceDue - b.paid);
     const live = ['APPROVED', 'CONFIRMED'].includes(b.status);
@@ -609,6 +626,11 @@ async function profilePage() {
 // ---------- Start ----------
 
 export async function start(make: () => Promise<any>) {
+  if (!ADMIN && typeof claude !== 'undefined') {
+    // The admin site on Claude shows this same page with {site:'admin'} as its embed input, so both share one database.
+    try { const e = await Promise.race([claude.use('embed'), new Promise((r) => setTimeout(() => r(null), 1500))]) as any; if (e?.input?.()?.site === 'admin') ADMIN = true; } catch { /* not embedded */ }
+  }
+  if (ADMIN) { document.documentElement.dataset.site = 'admin'; document.title = 'SHAADI · Hall owner'; if (!isPortalHash(location.hash)) history.replaceState(null, '', '#admin'); }
   addEventListener('hashchange', route);
   if (isPortalHash(location.hash)) { open(true); render(loading('Connecting…')); }
   let s = null;
@@ -627,7 +649,7 @@ export async function start(make: () => Promise<any>) {
     let next = ''; try { next = sessionStorage.getItem('shaadi.next') ?? ''; sessionStorage.removeItem('shaadi.next'); } catch { /* optional */ }
     await refreshUnread();
     toast(`Signed in${store.me?.name ? ' as ' + store.me.name : ''}.`);
-    go(next || (store.me?.isAdmin ? 'admin' : 'my'));
+    go(next || homeRoute());
   });
   await route();
   refreshUnread();

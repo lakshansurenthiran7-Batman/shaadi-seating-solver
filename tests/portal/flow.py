@@ -3,6 +3,7 @@ from playwright.sync_api import sync_playwright, expect
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '-d', 'public'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 BASE = 'http://localhost:8765/'
+ADM = BASE + 'admin.html'
 MOCK = open('tests/portal/mock.js').read()
 errors = []
 def shot(p, name): p.screenshot(path=f'tests/portal/shots/{name}.png', full_page=False)
@@ -16,7 +17,15 @@ try:
     p.on('console', lambda m: errors.append('console: ' + m.text) if m.type in ('error', 'warning') and 'DENIED' in m.text or m.type == 'error' else None)
     def as_user(u, hash):
         p.goto(BASE + '#top'); p.evaluate(f"localStorage.setItem('mockuser','{u}')")
-        p.goto(BASE + 'about:blank' if False else BASE + '?u=' + u + '#' + hash); p.wait_for_timeout(1200)
+        p.goto((ADM if hash.startswith('admin') else BASE) + '?u=' + u + '#' + hash); p.wait_for_timeout(1200)
+        login_if_needed()
+    def login_if_needed():
+        lb = p.locator('#view button', has_text='Log in')
+        if lb.count(): lb.first.click(); p.wait_for_timeout(1500)
+        if p.evaluate('location.hash') == '#signup':
+            p.fill('#jn-name', 'Test Customer'); p.fill('#jn-phone', '+91 98765 43210'); p.fill('#jn-city', 'Coimbatore')
+            if p.locator('#jn-ok').count(): p.check('#jn-ok')
+            p.locator('#view button[type=submit]').first.click(); p.wait_for_timeout(1800)
     def toast_text():
         p.wait_for_selector('#toast.show', timeout=8000); return p.inner_text('#toast')
     p.goto(BASE); p.evaluate("localStorage.clear()")
@@ -37,6 +46,8 @@ try:
     p.locator('a.hallcard').first.click(); p.wait_for_timeout(800)
     shot(p, '04_hall_page')
     p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(600)
+    login_if_needed()
+    print('after login hash:', p.evaluate('location.hash'))
     p.fill('#bk-bride', 'Priya'); p.fill('#bk-groom', 'Karthik'); p.fill('#bk-name', 'Priya Raman'); p.fill('#bk-phone', '+91 98765 43210'); p.fill('#bk-email', 'priya@example.com')
     p.fill('#bk-date', '2027-02-14'); p.select_option('#bk-slot', 'FULL_DAY'); p.fill('#bk-guests', '320'); p.fill('#bk-req', 'Ramp for grandmother, vegetarian lunch')
     shot(p, '05_book_form')
@@ -50,7 +61,7 @@ try:
     p.get_by_role('button', name='Send booking request').click(); p.wait_for_timeout(800)
     print('duplicate:', p.inner_text('#portal .err'))
     # 3. Second customer wants the same evening
-    as_user('cust2', 'halls'); p.locator('a.hallcard').first.click(); p.wait_for_timeout(600); p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(500)
+    as_user('cust2', 'halls'); p.locator('a.hallcard').first.click(); p.wait_for_timeout(600); p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(500); login_if_needed()
     p.fill('#bk-bride', 'Ananya'); p.fill('#bk-groom', 'Rahul'); p.fill('#bk-name', 'Arjun Mehta'); p.fill('#bk-phone', '9876500000'); p.fill('#bk-email', 'arjun@example.com'); p.fill('#bk-date', '2027-02-14'); p.select_option('#bk-slot', 'EVENING'); p.fill('#bk-guests', '200')
     p.get_by_role('button', name='Send booking request').click(); print('cust2 request:', toast_text()); p.wait_for_timeout(500)
     # 4. Owner approves the first, the second clashes
@@ -62,13 +73,13 @@ try:
     p.locator('.modal').get_by_role('button', name='Approve').click()
     print('approve:', toast_text()); p.wait_for_timeout(1200)
     shot(p, '08_admin_booking_approved')
-    p.goto(BASE + '#admin-bookings'); p.wait_for_timeout(1000)
+    p.goto(ADM + '#admin-bookings'); p.wait_for_timeout(1000)
     print('clash shown:', p.locator('text=Slot already taken').count())
     p.locator('tr.click', has_text='Ananya & Rahul').click(); p.wait_for_timeout(1000)
     p.get_by_role('button', name='Approve').first.click(); p.locator('.modal').get_by_role('button', name='Approve').click()
     print('approve clash:', toast_text()); p.keyboard.press('Escape'); p.wait_for_timeout(400)
     # record advance on booking 1
-    p.goto(BASE + b1); p.wait_for_timeout(1200)
+    p.goto(ADM + b1); p.wait_for_timeout(1200)
     p.fill('#pay-amt', '50000'); p.select_option('#pay-method', 'UPI'); p.fill('#pay-ref', 'UPI-4471')
     p.get_by_role('button', name='Record payment').click(); print('payment:', toast_text()); p.wait_for_timeout(1200)
     print('status chip:', p.inner_text('#portal .head .chip'))
@@ -119,11 +130,16 @@ try:
     as_user('owner', 'admin'); p.wait_for_timeout(2000)
     shot(p, '15_dashboard')
     print('dash:', p.inner_text('#portal .grid.g4').replace('\n', ' '))
-    for hsh in ['admin-payments', 'admin-users', 'admin-audit', 'alerts', 'my']:
-        p.goto(BASE + '#' + hsh); p.wait_for_timeout(1000); shot(p, '16_' + hsh)
+    for hsh in ['admin-payments', 'admin-users', 'admin-audit', 'alerts']:
+        p.goto(ADM + '#' + hsh); p.wait_for_timeout(1000); shot(p, '16_' + hsh)
+    print('admin site nav:', p.inner_text('#plinks').replace('\n', ' | '))
+    p.goto(ADM + '#my'); p.wait_for_timeout(800); print('admin site #my ->', p.evaluate('location.hash'))
+    p.goto(BASE + '#my'); p.wait_for_timeout(1000); print('client site nav (owner):', p.inner_text('#plinks').replace('\n', ' | '))
+    p.goto(BASE + '#admin'); p.wait_for_timeout(800); print('client #admin opens portal:', p.evaluate("!document.getElementById('portal').hidden"))
+    p.goto(BASE + b1); p.wait_for_timeout(1200); print('client booking page has admin buttons:', p.locator('#pay-amt').count())
     as_user('cust1', 'alerts'); p.wait_for_timeout(800); print('notes:', p.inner_text('#portal main')[:400].replace('\n', ' | ')); shot(p, '17_customer_alerts')
     # customer cannot open admin
-    p.goto(BASE + '#admin'); p.wait_for_timeout(600); print('cust admin:', p.inner_text('#portal main')[:80])
+    p.goto(ADM + '#admin'); p.wait_for_timeout(1000); print('cust on admin site:', p.inner_text('#portal main')[:90].replace('\n', ' | '))
     # 9. mobile
     p.set_viewport_size({'width': 390, 'height': 844})
     for hsh in ['my', 'booking-' + bid, 'seating-' + bid, 'guests-' + bid]:
