@@ -68,6 +68,10 @@ Optional settings in the Amplify console (environment variables):
 | `SOCIAL_PROVIDERS`, `SITE_URL` + provider secrets | Turns on Google / Apple / Facebook / Amazon sign-in (see `amplify/auth/resource.ts`) |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | Adds WhatsApp messages next to emails |
 
+## Run it on your computer, no AWS account
+
+`npm run local` runs the Lambda functions with **AWS SAM CLI** and the workflow with **AWS Step Functions Local** (Docker), and serves the site at http://localhost:4000. See [local/README.md](local/README.md).
+
 ## Deploy
 
 1. Push this repo to GitHub.

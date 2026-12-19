@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit -p amplify/tsconfig.json && tsc -p web/tsconfig.json",
     "sandbox": "ampx sandbox",
     "build:app": "node scripts/build-app.mjs",
-    "test:portal": "python3 tests/portal/flow.py"
+    "test:portal": "python3 tests/portal/flow.py",
+    "local": "node local/start.mjs",
+    "local:demo": "node local/demo.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",

@@ -1,0 +1,125 @@
+// npm run local
+// Runs SHAADI's AWS backend on this computer with AWS's own tools, no AWS account needed:
+//   - AWS SAM CLI runs the real Lambda functions (sam local start-lambda, in Docker)
+//   - AWS Step Functions Local runs the real re-seat workflow (Docker image amazon/aws-stepfunctions-local)
+//   - this script serves the website at http://localhost:4000 and connects its "Live on AWS" section to them.
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createConnection } from 'node:net';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..');
+const require = createRequire(import.meta.url);
+const WIN = process.platform === 'win32';
+const PORT = Number(process.env.PORT || 4000);
+const LAMBDA_PORT = 3001, SFN_PORT = 8083;
+const SFN_ENDPOINT = process.env.SFN_ENDPOINT || `http://localhost:${SFN_PORT}`;
+const SKIP_INFRA = process.env.SKIP_INFRA === '1'; // tests only: use an already running Step Functions endpoint
+const ACCOUNT = '123456789012', REGION = 'us-east-1';
+const children = [];
+
+const say = (m) => console.log(`\x1b[33m▸\x1b[0m ${m}`);
+const fail = (m) => { console.error(`\x1b[31m✖ ${m}\x1b[0m`); cleanup(); process.exit(1); };
+const has = (cmd, args = ['--version']) => spawnSync(cmd, args, { shell: WIN, stdio: 'ignore' }).status === 0;
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { cwd: root, shell: WIN, stdio: 'inherit', ...opts });
+function waitPort(port, ms) {
+  const end = Date.now() + ms;
+  return new Promise((res, rej) => {
+    const tryOnce = () => {
+      const s = createConnection({ port, host: '127.0.0.1' }, () => { s.end(); res(); });
+      s.on('error', () => (Date.now() > end ? rej(new Error(`nothing answered on port ${port}`)) : setTimeout(tryOnce, 700)));
+    };
+    tryOnce();
+  });
+}
+function cleanup() {
+  for (const c of children) {
+    try { WIN ? spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }) : process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ }
+  }
+  if (!SKIP_INFRA) spawnSync('docker', ['rm', '-f', 'shaadi-sfn-local'], { stdio: 'ignore', shell: WIN });
+}
+process.on('SIGINT', () => { say('Stopping…'); cleanup(); process.exit(0); });
+process.on('SIGTERM', () => { cleanup(); process.exit(0); });
+
+// 1. Tools
+if (!SKIP_INFRA) {
+  if (!has('docker', ['info'])) fail('Docker is not running. Install Docker Desktop (https://www.docker.com/products/docker-desktop/), start it, and run npm run local again.');
+  if (!has('sam')) fail('AWS SAM CLI is not installed. Install it from https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html and run npm run local again.');
+}
+
+// 2. Build the Lambda functions and the website
+say('Building the Lambda functions from amplify/functions …');
+if (run(process.execPath, [join(here, 'build.mjs')]).status !== 0) fail('Building the Lambda functions failed.');
+if (!existsSync(join(root, 'public/app/entry.js'))) run(process.execPath, [join(root, 'scripts/build-app.mjs')]);
+
+// 3. Lambda (SAM CLI) and Step Functions Local (Docker)
+if (!SKIP_INFRA) {
+  say(`Starting the Lambda functions with SAM CLI on port ${LAMBDA_PORT} (the first run downloads the Node.js Lambda image) …`);
+  const sam = spawn('sam', ['local', 'start-lambda', '-t', join(here, 'template.yaml'), '--port', String(LAMBDA_PORT), '--host', '0.0.0.0', '--warm-containers', 'EAGER'],
+    { cwd: here, shell: WIN, stdio: ['ignore', 'inherit', 'inherit'], detached: !WIN });
+  children.push(sam);
+  sam.on('exit', (code) => { if (code) fail(`SAM CLI stopped (exit ${code}).`); });
+
+  say(`Starting AWS Step Functions Local on port ${SFN_PORT} …`);
+  spawnSync('docker', ['rm', '-f', 'shaadi-sfn-local'], { stdio: 'ignore', shell: WIN });
+  const d = run('docker', ['run', '-d', '--name', 'shaadi-sfn-local', '-p', `${SFN_PORT}:8083`, '--add-host=host.docker.internal:host-gateway',
+    '-e', `LAMBDA_ENDPOINT=http://host.docker.internal:${LAMBDA_PORT}`, '-e', `AWS_DEFAULT_REGION=${REGION}`, '-e', `AWS_ACCOUNT_ID=${ACCOUNT}`,
+    'amazon/aws-stepfunctions-local']);
+  if (d.status !== 0) fail('Could not start Step Functions Local in Docker.');
+  try { await waitPort(SFN_PORT, 120000); await waitPort(LAMBDA_PORT, 300000); } catch (e) { fail(String(e.message)); }
+}
+
+// 4. Create the workflow from the same definition Amplify deploys
+process.env.AWS_REGION = REGION;
+process.env.AWS_ACCESS_KEY_ID ||= 'local';
+process.env.AWS_SECRET_ACCESS_KEY ||= 'local';
+process.env.AWS_ENDPOINT_URL_SFN = SFN_ENDPOINT;
+const { SFNClient, CreateStateMachineCommand, ListStateMachinesCommand } = require('@aws-sdk/client-sfn');
+const sfn = new SFNClient({ region: REGION, endpoint: SFN_ENDPOINT });
+let asl = readFileSync(join(here, 'reseat-workflow.asl.json'), 'utf8');
+for (const [k, fn] of Object.entries({ ScoreHallArn: 'ScoreHall', SolvePlanArn: 'SolvePlan', RepairPlanArn: 'RepairPlan', CheckRulesArn: 'CheckRules' }))
+  asl = asl.replaceAll('${' + k + '}', `arn:aws:lambda:${REGION}:${ACCOUNT}:function:${fn}`);
+let machineArn;
+for (let i = 0; i < 20 && !machineArn; i++) {
+  try {
+    const list = await sfn.send(new ListStateMachinesCommand({}));
+    machineArn = list.stateMachines?.find((m) => m.name === 'ShaadiReseat')?.stateMachineArn;
+    if (!machineArn) machineArn = (await sfn.send(new CreateStateMachineCommand({ name: 'ShaadiReseat', definition: asl, roleArn: `arn:aws:iam::${ACCOUNT}:role/ShaadiReseatRole` }))).stateMachineArn;
+  } catch (e) { if (i === 19) fail('Step Functions Local did not accept the workflow: ' + e.message); await new Promise((r) => setTimeout(r, 1500)); }
+}
+process.env.STATE_MACHINE_ARN = machineArn;
+say(`Workflow ready: ${machineArn}`);
+
+// 5. The website, plus the same two calls the Amplify API makes (startReseat / getReseat Lambda handlers)
+const startReseat = require(join(here, 'build/start-reseat/index.js')).handler;
+const getReseat = require(join(here, 'build/get-reseat/index.js')).handler;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+const readBody = (req) => new Promise((res, rej) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => res(b)); req.on('error', rej); });
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname === '/local/health') return send(res, 200, { ok: true, engine: SKIP_INFRA ? 'a test Step Functions endpoint' : 'AWS Step Functions Local and SAM CLI Lambda', stateMachineArn: machineArn });
+    if (url.pathname === '/local/reseat' && req.method === 'POST') return send(res, 200, await startReseat({ arguments: { payload: await readBody(req) } }));
+    if (url.pathname === '/local/status') return send(res, 200, await getReseat({ arguments: { executionArn: url.searchParams.get('arn') ?? '' } }));
+    if (url.pathname === '/amplify_outputs.json') return send(res, 404, { error: 'not on AWS' });
+    let file = normalize(join(root, 'public', decodeURIComponent(url.pathname)));
+    if (!file.startsWith(join(root, 'public'))) return send(res, 403, { error: 'forbidden' });
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file)) return send(res, 404, 'Not found', 'text/plain');
+    return send(res, 200, readFileSync(file), TYPES[extname(file)] ?? 'application/octet-stream');
+  } catch (e) {
+    return send(res, 500, { error: e?.message ?? String(e) });
+  }
+}).listen(PORT, () => {
+  console.log(`\n\x1b[32m✔ SHAADI is running on your computer with AWS Lambda (SAM CLI) and AWS Step Functions Local.\x1b[0m`);
+  console.log(`  Website:          http://localhost:${PORT}/`);
+  console.log(`  Live AWS demo:    http://localhost:${PORT}/#live`);
+  console.log(`  Terminal demo:    npm run local:demo   (in a second terminal)`);
+  console.log('  Press Ctrl+C to stop.\n');
+});

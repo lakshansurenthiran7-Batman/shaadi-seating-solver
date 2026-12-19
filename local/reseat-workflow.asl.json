@@ -1,0 +1,132 @@
+{
+  "StartAt": "ScoreHall",
+  "States": {
+    "ScoreHall": {
+      "Next": "RepairOrSolve",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Type": "Task",
+      "Resource": "${ScoreHallArn}"
+    },
+    "RepairOrSolve": {
+      "Type": "Choice",
+      "Comment": "Small change: repair. Anything else: full solve.",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.change.id",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.plan.at",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.change.size",
+              "NumericLessThanEquals": 10
+            }
+          ],
+          "Next": "RepairPlan"
+        }
+      ],
+      "Default": "FullSolve"
+    },
+    "FullSolve": {
+      "Next": "CheckRules",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Type": "Task",
+      "Resource": "${SolvePlanArn}"
+    },
+    "RepairPlan": {
+      "Next": "CheckRules",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "NoRoom"
+          ],
+          "ResultPath": "$.repairError",
+          "Next": "FullSolve"
+        }
+      ],
+      "Type": "Task",
+      "Resource": "${RepairPlanArn}"
+    },
+    "CheckRules": {
+      "Next": "RulesHold",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Type": "Task",
+      "Resource": "${CheckRulesArn}"
+    },
+    "RulesHold": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.valid",
+          "BooleanEquals": true,
+          "Next": "PublishPlan"
+        }
+      ],
+      "Default": "RulesBroken"
+    },
+    "RulesBroken": {
+      "Type": "Fail",
+      "Error": "RulesBroken",
+      "Cause": "A hard rule could not be met. The planner must add a table."
+    },
+    "PublishPlan": {
+      "Type": "Succeed",
+      "Comment": "Every hard rule holds: the new plan is published"
+    }
+  },
+  "TimeoutSeconds": 300,
+  "Comment": "SHAADI re-seat workflow. The same definition AWS Amplify deploys (amplify/backend.ts), exported for SAM and Step Functions Local."
+}

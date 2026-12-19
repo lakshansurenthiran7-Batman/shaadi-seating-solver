@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SHAADI seating workflow for AWS SAM. Runs on your computer with no AWS account
+  (npm run local: SAM CLI runs the Lambda functions, Step Functions Local runs the workflow),
+  and the same file deploys to AWS with `sam deploy --guided` when you have an account.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Handler: index.handler
+    Timeout: 30
+    MemorySize: 512
+    Architectures: [x86_64]
+
+Resources:
+  ScoreHall:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Scores every table for warmth, draught and aisle access
+      CodeUri: build/score-hall/
+  SolvePlan:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Seats every family from scratch under the hard rules
+      CodeUri: build/solve-plan/
+  RepairPlan:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Fits a late RSVP in by moving as few guests as possible (throws NoRoom if it cannot)
+      CodeUri: build/repair-plan/
+  CheckRules:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Checks every hard rule on the new plan
+      CodeUri: build/check-rules/
+
+  ReseatWorkflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: ShaadiReseat
+      DefinitionUri: reseat-workflow.asl.json
+      DefinitionSubstitutions:
+        ScoreHallArn: !GetAtt ScoreHall.Arn
+        SolvePlanArn: !GetAtt SolvePlan.Arn
+        RepairPlanArn: !GetAtt RepairPlan.Arn
+        CheckRulesArn: !GetAtt CheckRules.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref ScoreHall }
+        - LambdaInvokePolicy: { FunctionName: !Ref SolvePlan }
+        - LambdaInvokePolicy: { FunctionName: !Ref RepairPlan }
+        - LambdaInvokePolicy: { FunctionName: !Ref CheckRules }
+
+Outputs:
+  ReseatWorkflowArn:
+    Value: !Ref ReseatWorkflow
