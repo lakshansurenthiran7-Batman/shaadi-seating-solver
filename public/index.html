@@ -31,10 +31,12 @@ nav .btn{min-height:40px;padding:0 18px;font-size:15px}
 nav .nr{display:flex;align-items:center;gap:8px}
 nav .aw{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;text-decoration:none;font-size:15px;font-weight:700;color:#1a1205;background:#ff9900}
 @media(max-width:760px){nav .aw{display:none}}
+nav .si{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600;color:#f6efe2;box-shadow:inset 0 0 0 1px rgba(246,239,226,.5)}
+@media(max-width:600px){nav .si{padding:0 11px;font-size:14px}}
 nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600;color:#fff;background:#1d63c7}
 @media(max-width:600px){nav .logo span{display:none}nav .wc,nav .btn{padding:0 13px;font-size:14px}}
 </style>
-<nav><a class="logo" href="#top"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="4.5" fill="#e7c57f"/><g fill="#f6efe2"><circle cx="8.5" r="1.6"/><circle cx="-8.5" r="1.6"/><circle cy="8.5" r="1.6"/><circle cy="-8.5" r="1.6"/><circle cx="6" cy="6" r="1.6"/><circle cx="-6" cy="6" r="1.6"/><circle cx="6" cy="-6" r="1.6"/><circle cx="-6" cy="-6" r="1.6"/></g></svg><span>Shaadi Seating Solver</span></a><div class="nr"><a class="aw" href="#live">Live on AWS</a><a class="wc" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Wheelchair seats</a><a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSfVuKbWL96hH1ui4ifsULdJ9P_JKCxWjYmARp0EviR3SB1efg/viewform" target="_blank" rel="noopener">Book the hall</a></div></nav>
+<nav><a class="logo" href="#top"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="4.5" fill="#e7c57f"/><g fill="#f6efe2"><circle cx="8.5" r="1.6"/><circle cx="-8.5" r="1.6"/><circle cy="8.5" r="1.6"/><circle cy="-8.5" r="1.6"/><circle cx="6" cy="6" r="1.6"/><circle cx="-6" cy="6" r="1.6"/><circle cx="6" cy="-6" r="1.6"/><circle cx="-6" cy="-6" r="1.6"/></g></svg><span>Shaadi Seating Solver</span></a><div class="nr"><a class="aw" href="#live">Live on AWS</a><a class="wc" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Wheelchair seats</a><a class="si" href="#login">Sign in</a><a class="btn" href="#halls">Book the hall</a></div></nav>
 
 <style>
 #hero{height:1000vh;position:relative;background:var(--night)}
@@ -81,7 +83,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
     <div class="cap" data-a=".575" data-b=".715"><h2>A step-free way in.</h2><p>A ramp beside the entrance steps leads along a clear aisle to an aisle table, where a chair has been taken out so the wheelchair fits.</p><p class="k"><i style="background:#5cc8ff"></i>Wheelchair route</p><a class="btn" style="background:#1d63c7;color:#fff;box-shadow:none" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Reserve a wheelchair space</a></div>
     <div class="cap" data-a=".74" data-b=".81"><h2>The uncles, kept apart.</h2><p>Ramesh uncle and Suresh uncle end up <b id="cApart"></b> tables apart.</p></div>
     <div class="cap" data-a=".83" data-b=".915"><h2>9:47 pm. Six more guests.</h2><p>The Mehtas RSVP late. Fixing the plan moves <b id="cMoved"></b> guests. Starting over would have moved <b id="cFresh"></b>.</p></div>
-    <div class="cap" data-a=".935" data-b="2"><h2>406 guests, seated.</h2><p>Warm grandparents, a clear way in for every wheelchair, and peace at every table.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSfVuKbWL96hH1ui4ifsULdJ9P_JKCxWjYmARp0EviR3SB1efg/viewform" target="_blank" rel="noopener">Book the hall</a><a class="btn" style="background:#1d63c7;color:#fff;box-shadow:none" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Reserve a wheelchair space</a></div></div>
+    <div class="cap" data-a=".935" data-b="2"><h2>406 guests, seated.</h2><p>Warm grandparents, a clear way in for every wheelchair, and peace at every table.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#halls">Book the hall</a><a class="btn" style="background:#1d63c7;color:#fff;box-shadow:none" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Reserve a wheelchair space</a></div></div>
     <div id="loader"><div><div style="font:600 28px 'Cormorant Garamond',serif">Preparing the hall</div><div class="bar"><i id="ldBar"></i></div><p id="ldTxt">Loading the 3D engine</p></div></div>
     <div class="prog" id="prog"></div>
   </div>
@@ -243,8 +245,8 @@ footer{padding:36px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
         <li>Warm tables near the heaters for grandparents</li>
         <li>Morning and evening muhurthams</li>
       </ul>
-      <p style="margin-top:32px"><a class="btn big" href="https://docs.google.com/forms/d/e/1FAIpQLSfVuKbWL96hH1ui4ifsULdJ9P_JKCxWjYmARp0EviR3SB1efg/viewform" target="_blank" rel="noopener">Open the booking form</a></p>
-      <p class="hint" style="margin-top:12px">A Google Form anyone can fill in, no sign-in needed. Sending a request doesn't confirm the booking.</p>
+      <p style="margin-top:32px"><a class="btn big" href="#halls">Book online</a></p>
+      <p class="hint" style="margin-top:12px">Pick a hall and a free date, and track approval, payments, guests and seating in your account. Prefer a form? <a href="https://docs.google.com/forms/d/e/1FAIpQLSfVuKbWL96hH1ui4ifsULdJ9P_JKCxWjYmARp0EviR3SB1efg/viewform" target="_blank" rel="noopener">Use the Google Form</a>.</p>
     </div>
     <div class="asks">
       <h3>What the form asks</h3>
@@ -783,5 +785,6 @@ requestAnimationFrame(loop);
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script type="module" src="live.js"></script>
+<script type="module" src="app/entry.js"></script>
 </body>
 </html>

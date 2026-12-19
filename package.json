@@ -5,10 +5,12 @@
   "description": "Seat 400 wedding guests with AWS Amplify, Step Functions and Lambda: warm seats for grandparents, wheelchair spaces on the aisle, feuding uncles kept apart, and late RSVPs repaired with minimal moves.",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build-app.mjs && node scripts/build.mjs",
     "test": "tsx tests/workflow.test.ts",
-    "typecheck": "tsc --noEmit -p amplify/tsconfig.json",
-    "sandbox": "ampx sandbox"
+    "typecheck": "tsc --noEmit -p amplify/tsconfig.json && tsc -p web/tsconfig.json",
+    "sandbox": "ampx sandbox",
+    "build:app": "node scripts/build-app.mjs",
+    "test:portal": "python3 tests/portal/flow.py"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",
@@ -18,6 +20,7 @@
     "@aws-sdk/lib-dynamodb": "^3.1194.0",
     "aws-amplify": "^6.22.3",
     "chart.js": "^4.6.3",
+    "jspdf": "^2.5.2",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

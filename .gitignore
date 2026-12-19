@@ -4,3 +4,6 @@ amplify_outputs*
 amplifyconfiguration*
 dist/
 .npm/
+public/app/
+tests/portal/shots/
+tests/portal/guests.csv
