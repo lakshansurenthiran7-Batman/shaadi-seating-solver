@@ -1,0 +1,26 @@
+{
+  "name": "shaadi-seating-solver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Seat 400 wedding guests with AWS Amplify, Step Functions and Lambda: warm seats for grandparents, wheelchair spaces on the aisle, feuding uncles kept apart, and late RSVPs repaired with minimal moves.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "tsx tests/workflow.test.ts",
+    "typecheck": "tsc --noEmit -p amplify/tsconfig.json",
+    "sandbox": "ampx sandbox"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sfn": "^3.700.0"
+  },
+  "devDependencies": {
+    "@aws-amplify/backend": "^1.16.0",
+    "@aws-amplify/backend-cli": "^1.8.0",
+    "aws-cdk": "^2.1000.0",
+    "aws-cdk-lib": "^2.200.0",
+    "constructs": "^10.4.2",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

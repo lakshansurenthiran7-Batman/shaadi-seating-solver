@@ -1,0 +1,64 @@
+<style>
+#live{padding:clamp(88px,12vw,150px) 0;background:#0f1117;color:#eef0f5;--aws:#ff9900;--sf:#e7157b;--lm:#ed7100}
+#live h2{font-size:clamp(44px,5.5vw,64px);color:#fff}
+#live .sub{color:#b5bac6}
+.lv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:clamp(28px,4vw,56px);margin-top:40px;align-items:start}
+@media(max-width:940px){.lv{grid-template-columns:minmax(0,1fr)}}
+.lvcard{background:#171a23;border-radius:22px;padding:clamp(20px,3vw,32px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.lvcard h3{font-size:26px;color:#fff;margin:0 0 16px}
+.lvf{display:grid;gap:14px}
+.lvf label{display:grid;gap:6px;font-size:14px;color:#b5bac6}
+.lvf label.c{display:flex;align-items:center;gap:10px;min-height:44px;color:#eef0f5;font-size:15px}
+.lvf input[type=text],.lvf select{font:16px Manrope,sans-serif;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#0f1117;color:#fff}
+.lvf input[type=checkbox]{width:20px;height:20px;accent-color:var(--aws)}
+.awsbtn{background:linear-gradient(#ffb347,#ff9900);color:#1a1205;box-shadow:0 6px 24px rgba(255,153,0,.3)}
+#lvMsg{font-size:14px;color:#b5bac6;min-height:1.2em;margin-top:8px}
+.flow2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 22px}
+.flow2 span{padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;background:#0f1117;color:#7d8394;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:all .3s}
+.flow2 span.on{color:#fff;background:#1f2a1f;box-shadow:inset 0 0 0 1px #3fbf6f}
+.flow2 span.on.sf{background:#2a1422;box-shadow:inset 0 0 0 1px var(--sf)}
+.flow2 span.on.bad{background:#2d1515;box-shadow:inset 0 0 0 1px #ff5a4f}
+.flow2 i{color:#555b6a;font-style:normal}
+.svc2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.svc2 b{font-size:12px;padding:5px 10px;border-radius:999px;background:#0f1117;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:700}
+#lvOut{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#lvOut div b{display:block;font:600 34px/1.1 "Cormorant Garamond",serif;color:var(--aws)}
+#lvOut div span{font-size:13px;color:#b5bac6}
+#lvLog{margin-top:18px;font-size:14px;color:#cfd3dc;min-height:3em}
+#lvLog code{font-size:12px;color:#8b92a3;overflow-wrap:anywhere}
+.rules2{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px;font-size:14px}
+.rules2 li::before{content:"✓";color:#3fbf6f;font-weight:700;margin-right:8px}
+.rules2 li.x::before{content:"✕";color:#ff5a4f}
+</style>
+<section id="live">
+  <div class="wrap">
+    <h2>Run a late RSVP on AWS.</h2>
+    <p class="sub">Send a late family to the real backend. Step Functions runs the re-seat workflow, Lambda does the seating maths, and the new plan comes back here through the Amplify API.</p>
+    <div class="lv">
+      <div class="lvcard">
+        <h3>A family RSVPs late</h3>
+        <form class="lvf" id="lvForm">
+          <label>Family name<input type="text" id="lvName" value="Mehta family" maxlength="40"></label>
+          <label>Guests<select id="lvSize"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label>
+          <label class="c"><input type="checkbox" id="lvElder" checked>With a grandparent</label>
+          <label class="c"><input type="checkbox" id="lvWheel">With a wheelchair user</label>
+          <button class="btn awsbtn" type="submit" id="lvGo">Send to AWS</button>
+          <button class="btn ghost" type="button" id="lvReset" style="color:#eef0f5">Start again with 400 guests</button>
+        </form>
+        <p id="lvMsg" role="status"></p>
+      </div>
+      <div class="lvcard">
+        <div class="svc2"><b style="color:#ff9900">AWS Amplify · API</b><b style="color:#e7157b">Step Functions · workflow</b><b style="color:#ed7100">Lambda · solver</b></div>
+        <div class="flow2" id="lvFlow"><span data-s="ScoreHall">Score hall</span><i>→</i><span data-s="RepairOrSolve" class="sfx">Repair or solve?</span><i>→</i><span data-s="RepairPlan">Repair</span><span data-s="FullSolve">Full solve</span><i>→</i><span data-s="CheckRules">Check rules</span><i>→</i><span data-s="PublishPlan">Published</span><span data-s="RulesBroken">Rules broken</span></div>
+        <div id="lvOut">
+          <div><b id="oTable">–</b><span>Table for the late family</span></div>
+          <div><b id="oMoved">–</b><span>Guests moved</span></div>
+          <div><b id="oSeated">400</b><span>Guests seated</span></div>
+          <div><b id="oTime">–</b><span>Workflow time</span></div>
+        </div>
+        <ul class="rules2" id="lvRules"></ul>
+        <p id="lvLog">Each run shows up in the Step Functions console with every step's input and output.</p>
+      </div>
+    </div>
+  </div>
+</section>
