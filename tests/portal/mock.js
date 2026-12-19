@@ -45,5 +45,6 @@
   };
   const assets = { upload: async (blob) => { const r = new FileReader(); const url = await new Promise((res) => { r.onload = () => res(r.result); r.readAsDataURL(blob); }); return { id: url, url }; } };
   const downloads = { save: async ({ filename, data }) => { window.__downloaded = { name: filename, size: data.size }; } };
-  window.claude = { use: async (n) => ({ db, user, assets, downloads }[n] ?? null) };
+  const mcp = { callTool: async (server, tool, input) => { const m = JSON.parse(localStorage.getItem('mockmail') || '[]'); m.push({ server, tool, input }); localStorage.setItem('mockmail', JSON.stringify(m)); return { payload: { id: 'm' + m.length } }; } };
+  window.claude = { use: async (n) => ({ db, user, assets, downloads, mcp }[n] ?? null) };
 })();

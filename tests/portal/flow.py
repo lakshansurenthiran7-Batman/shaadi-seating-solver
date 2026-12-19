@@ -72,6 +72,7 @@ try:
     p.get_by_role('button', name='Approve').first.click(); p.wait_for_timeout(300)
     p.locator('.modal').get_by_role('button', name='Approve').click()
     print('approve:', toast_text()); p.wait_for_timeout(1200)
+    print('emails sent:', p.evaluate("localStorage.getItem('mockmail')"))
     shot(p, '08_admin_booking_approved')
     p.goto(ADM + '#admin-bookings'); p.wait_for_timeout(1000)
     print('clash shown:', p.locator('text=Slot already taken').count())

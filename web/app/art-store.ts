@@ -9,7 +9,7 @@ import type { Store, Me, Hall, Booking, Payment, Invoice, Guest, Note, Seating }
 import { validateBooking, price, canChange, checkPayment, checkDateChange, lockIds, invoiceNumber, type Status, type Slot } from '../../amplify/functions/shared/booking-rules';
 import { computeStats } from './stats';
 import { localSolve } from './local-solve';
-import { todayIST } from './ui';
+import { todayIST, toast } from './ui';
 
 declare const claude: { use(n: string): Promise<any> };
 const nowISO = () => new Date().toISOString();
@@ -17,6 +17,7 @@ const rid = () => (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) 
 const plain = <T>(s: any): T => ({ id: s.id, ...structuredClone(s.data()) }) as T;
 const money = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 
+const SITE = 'https://claude.ai/artifact/WeZ6FfqzDxVnATuE6CQ8nL';
 export async function artifactStore(): Promise<Store | null> {
   const withTimeout = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
   if (typeof (window as any).claude?.use !== 'function') return null;
@@ -52,6 +53,23 @@ export async function artifactStore(): Promise<Store | null> {
     // SHAADI keeps its own logged-in state on top of the Claude account, so people can log out of SHAADI on a shared device.
     s.me = session() === 'in' ? s.account : null;
     return s.me;
+  }
+  async function emailClient(b: Booking, status: string, sentence: string, n?: string) {
+    try {
+      const mcp: any = await Promise.race([claude.use('mcp'), new Promise((r) => setTimeout(() => r(null), 8000))]);
+      if (!mcp) { toast('Saved. The email to the client was not sent: Gmail is not available on this page.', 'err'); return; }
+      const word: Record<string, string> = { APPROVED: 'accepted', REJECTED: 'not accepted', CONFIRMED: 'confirmed', CANCELLED: 'cancelled' };
+      const lines = [
+        `Dear ${b.customerName || 'Sir/Madam'},`, '',
+        `Your booking request for ${b.brideName} & ${b.groomName} at ${b.hallName} on ${b.date} (${b.slot.replace('_', ' ').toLowerCase()}) was ${sentence}`,
+        ...(n ? ['', `Note from the hall: ${n}`] : []),
+        '', `See your booking, guest list and seating plan on SHAADI: ${SITE}`, '', 'Regards,', 'SHAADI',
+      ];
+      await mcp.callTool('Gmail', 'send_message', { to: [b.customerEmail], subject: `SHAADI: your booking was ${word[status]} (${b.hallName}, ${b.date})`, body: lines.join('\n') });
+      toast(`Email sent to ${b.customerEmail}.`);
+    } catch (e: any) {
+      toast(`Saved. The email to the client did not send (${e?.code || e?.message || 'Gmail error'}).`, 'err');
+    }
   }
   const sessionKey = () => `shaadi.session.${uid}`;
   function session(): 'in' | 'out' { try { return localStorage.getItem(sessionKey()) === 'in' ? 'in' : 'out'; } catch { return 'in'; } }
@@ -245,6 +263,8 @@ export async function artifactStore(): Promise<Store | null> {
       }
       const words: Record<string, string> = { APPROVED: `approved. Please pay the advance of ${money(b.advanceDue)} to confirm it.`, REJECTED: 'not accepted by the hall.', CONFIRMED: 'confirmed.', CANCELLED: 'cancelled.', COMPLETED: 'completed. Thank you for celebrating with us.' };
       await note(b.customerOwner, `Booking ${status.toLowerCase()}: ${b.hallName}, ${b.date}`, `Your booking for ${b.brideName} & ${b.groomName} was ${words[status]}${n ? `\nNote from the hall: ${n}` : ''}`, `BOOKING_${status}`, id);
+      // The reply to the client is emailed from the admin's own Gmail (the connector of whoever is approving).
+      if (['APPROVED', 'REJECTED', 'CONFIRMED', 'CANCELLED'].includes(status) && b.customerEmail) void emailClient(b, status, words[status], n);
       await audit(`BOOKING_${status}`, id, { from: b.status, to: status, note: n ?? '' });
     },
     async changeDate(id, date, slot, n) {
