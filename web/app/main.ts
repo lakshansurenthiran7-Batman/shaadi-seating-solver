@@ -594,7 +594,7 @@ async function notificationsPage() {
 
 async function profilePage() {
   const me = store.me!;
-  const roles = me.roles.map((g) => ({ SUPER_ADMIN: 'Super admin', HALL_ADMIN: 'Hall admin', CUSTOMER: 'Customer' } as Record<string, string>)[g] ?? g).join(', ');
+  const roles = me.roles.filter((g) => ADMIN || g === 'CUSTOMER').map((g) => ({ SUPER_ADMIN: 'Super admin', HALL_ADMIN: 'Hall admin', CUSTOMER: 'Customer' } as Record<string, string>)[g] ?? g).join(', ');
   const cards: Node[] = [];
   if (store.kind === 'aws') {
     const { updateUserAttributes, updatePassword } = await cognito();

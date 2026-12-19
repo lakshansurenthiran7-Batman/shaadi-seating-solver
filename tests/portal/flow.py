@@ -139,6 +139,8 @@ try:
         t = p.inner_text('#portal')
         if 'Lakshan' in t or 'lakshan@' in t: leaks.append(url.split('/')[-1])
     print('owner name shown on:', leaks or 'nowhere')
+    p.goto(BASE + '#account'); p.wait_for_timeout(1000); print('client site owner:', p.inner_text('#pnavr').replace('\n',' | '), '/', p.inner_text('#portal .head')[:80].replace('\n',' | '))
+    p.goto(ADM + '#account'); p.wait_for_timeout(1000); print('admin site owner:', p.inner_text('#pnavr').replace('\n',' | '), '/', p.inner_text('#portal .head')[:80].replace('\n',' | '))
     p.goto(ADM + '#admin-audit'); p.wait_for_timeout(1000); print('audit sample:', p.inner_text('#portal table')[:200].replace('\n', ' | '))
     print('admin site nav:', p.inner_text('#plinks').replace('\n', ' | '))
     p.goto(ADM + '#my'); p.wait_for_timeout(800); print('admin site #my ->', p.evaluate('location.hash'))

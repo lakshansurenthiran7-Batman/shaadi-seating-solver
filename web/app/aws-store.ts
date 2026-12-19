@@ -9,7 +9,7 @@ import type { Store, Me, Hall, Booking, Guest, Seating } from './store';
 const j = (v: any) => (typeof v === 'string' ? JSON.parse(v) : v);
 const clean = <T>(x: any): T => { if (!x) return x; const o: any = {}; for (const [k, v] of Object.entries(x)) if (typeof v !== 'function') o[k] = v; return o as T; };
 const bk = (x: any): Booking => ({ ...clean<any>(x), history: j(x.history) ?? [], adminIds: (x.adminIds ?? []).filter(Boolean), paid: x.paid ?? 0, refunded: x.refunded ?? 0 });
-const toMe = (): Me | null => awsMe && ({ id: awsMe.owner, email: awsMe.isSuper ? '' : awsMe.email, name: awsMe.isSuper ? 'Admin' : awsMe.name, phone: awsMe.phone, roles: awsMe.groups, isSuper: awsMe.isSuper, isHallAdmin: awsMe.isHallAdmin, isAdmin: awsMe.isAdmin, canWrite: true, registered: true });
+const toMe = (): Me | null => awsMe && ({ id: awsMe.owner, email: awsMe.isSuper ? '' : awsMe.email, name: awsMe.isSuper ? (document.documentElement.dataset.site === 'admin' ? 'Admin' : 'Client') : awsMe.name, phone: awsMe.phone, roles: awsMe.groups, isSuper: awsMe.isSuper, isHallAdmin: awsMe.isHallAdmin, isAdmin: awsMe.isAdmin, canWrite: true, registered: true });
 const unwrap = (r: any) => { if (r?.errors?.length) throw new Error(r.errors[0].message); return r?.data; };
 const urlCache = new Map<string, string>();
 
