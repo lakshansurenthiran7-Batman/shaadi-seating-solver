@@ -4,6 +4,20 @@ Seat 400 guests at a winter wedding. Grandparents get warm seats away from the d
 
 Built on **AWS Amplify**, **AWS Step Functions** and **AWS Lambda**.
 
+On top of the 3D story sits a full wedding-hall booking system: customer sign-up and login (email and password, plus optional Google, Apple, Facebook and Amazon sign-in), halls with photos and a free-dates calendar, booking requests that cannot overlap, admin approval, payments (manual or Razorpay test mode, verified on the server) with PDF receipts, guest lists with CSV/Excel import, the seating planner on real guests, email notifications, a dashboard with charts, and an audit log.
+
+## Where AWS fits
+
+| Service | Job |
+|---|---|
+| **AWS Amplify** | Hosts the site and deploys the backend from this repo (`amplify.yml`) |
+| **AWS Step Functions** | `ReseatWorkflow`: score the hall, repair or re-solve, check every rule, publish or stop |
+| **AWS Lambda** | 6 seating steps, `hallOps` (bookings, approvals, payments, hall admins, dashboard), `razorpayWebhook`, daily `weddingReminders`, Cognito `postConfirmation` |
+| Amazon Cognito | Accounts, email verification, password reset, social sign-in, roles: `SUPER_ADMIN`, `HALL_ADMIN`, `CUSTOMER` |
+| Amazon DynamoDB (via AppSync) | Halls, bookings, weddings, guests, seating plans, payments, invoices, notifications, audit logs, slot locks |
+| Amazon S3 | Hall photos |
+| Amazon SES | Emails (sandbox: verify the sender and recipients first) |
+
 ## Architecture
 
 ```
@@ -40,6 +54,20 @@ ReseatWorkflow (Standard state machine)
 
 After the hard rules, everyone gets the warmest seat left. A late RSVP is first **repaired** (seat the family, moving at most two small groups). If no local fix exists the workflow falls back to a **full solve**, and if even that breaks a rule it stops at **RulesBroken** so the planner can add a table.
 
+## Booking portal
+
+`web/app/` (TypeScript, bundled to `public/app/` by `npm run build:app`) opens over the 3D home page on names such as `#halls`, `#login`, `#my`, `#admin`. It talks to AWS through `web/app/aws-store.ts`. The same pages also run inside a Claude artifact through `web/app/art-store.ts`.
+
+Optional settings in the Amplify console (environment variables):
+
+| Variable | Effect |
+|---|---|
+| `SUPER_ADMIN_EMAIL` | Account that becomes super admin on sign-up |
+| `FROM_EMAIL` | SES sender address |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Turns on online payments (test keys) |
+| `SOCIAL_PROVIDERS`, `SITE_URL` + provider secrets | Turns on Google / Apple / Facebook / Amazon sign-in (see `amplify/auth/resource.ts`) |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | Adds WhatsApp messages next to emails |
+
 ## Deploy
 
 1. Push this repo to GitHub.
@@ -51,8 +79,9 @@ Local development: `npm install`, then `npx ampx sandbox` (needs AWS credentials
 ## Test
 
 ```
-npm test        # runs the workflow path locally with the real Lambda handlers
-npm run typecheck
+npm test              # runs the workflow path locally with the real Lambda handlers
+npm run typecheck     # backend and portal
+npm run test:portal   # end-to-end portal run in a browser (Playwright)
 ```
 
 The hall, guests and families are sample data.
