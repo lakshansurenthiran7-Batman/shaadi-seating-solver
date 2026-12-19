@@ -44,9 +44,14 @@ export async function artifactStore(): Promise<Store | null> {
     const prof = await db.doc(`people/${uid}`).get().catch(() => null);
     const pd: any = prof?.exists ? prof.data() : {};
     const roles: Me['roles'] = owner ? ['SUPER_ADMIN', 'CUSTOMER'] : hallAdmin ? ['HALL_ADMIN', 'CUSTOMER'] : ['CUSTOMER'];
-    s.me = { id: uid, email: pd.email || myEmail, name: pd.name || myName, phone: pd.phone || '', city: pd.city || '', registered: !!pd.registeredAt, roles, isSuper: owner, isHallAdmin: hallAdmin, isAdmin: owner || hallAdmin, canWrite: canWrite !== false };
+    s.account = { id: uid, email: pd.email || myEmail, name: pd.name || myName, phone: pd.phone || '', city: pd.city || '', registered: !!pd.registeredAt, roles, isSuper: owner, isHallAdmin: hallAdmin, isAdmin: owner || hallAdmin, canWrite: canWrite !== false };
+    // SHAADI keeps its own logged-in state on top of the Claude account, so people can log out of SHAADI on a shared device.
+    s.me = session() === 'in' ? s.account : null;
     return s.me;
   }
+  const sessionKey = () => `shaadi.session.${uid}`;
+  function session(): 'in' | 'out' { try { return localStorage.getItem(sessionKey()) === 'in' ? 'in' : 'out'; } catch { return 'in'; } }
+  function setSession(v: 'in' | 'out') { try { localStorage.setItem(sessionKey(), v); } catch { /* storage blocked: stays logged in */ } }
   const need = () => { if (!s.me) throw new Error('Please sign in to Claude to continue.'); return s.me; };
   const adminOf = (h: { adminIds?: string[] } | null | undefined) => !!s.me && (s.me.isSuper || (s.me.isHallAdmin && !!h && (h.adminIds ?? []).includes(s.me.id)));
 
@@ -96,9 +101,13 @@ export async function artifactStore(): Promise<Store | null> {
     kind: 'artifact', me: null,
     features: { passwordAuth: false, onlinePay: false, email: false, manageRoles: false },
     refreshMe,
-    async signOut() { /* signing in and out happens on claude.ai */ },
+    account: null,
+    async signOut() { setSession('out'); s.me = null; },
+    async logIn() { if (!s.account) throw new Error('Please sign in to Claude first.'); setSession('in'); s.me = s.account; },
     async register(p) {
-      const me = need();
+      const me = s.account;
+      if (!me) throw new Error('Please sign in to Claude first.');
+      setSession('in');
       const ref = db.doc(`people/${me.id}`); const cur = await ref.get();
       const old: any = cur.exists ? structuredClone(cur.data()) : { joined: nowISO() };
       await ref.set({ ...old, name: p.name, phone: p.phone, email: p.email, city: p.city ?? '', registeredAt: old.registeredAt ?? nowISO(), updatedAt: nowISO() });

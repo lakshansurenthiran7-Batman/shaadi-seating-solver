@@ -36,6 +36,9 @@ export interface Store {
   features: { passwordAuth: boolean; onlinePay: boolean; email: boolean; manageRoles: boolean };
   refreshMe(force?: boolean): Promise<Me | null>;
   register?(p: Profile): Promise<void>;
+  /** Claude page: the visitor's Claude account, known even while they are logged out of SHAADI. */
+  account?: Me | null;
+  logIn?(): Promise<void>;
   /** Social sign-in providers switched on for this site, e.g. ['Google', 'Apple']. */
   social?: string[];
   socialSignIn?(provider: string): Promise<void>;

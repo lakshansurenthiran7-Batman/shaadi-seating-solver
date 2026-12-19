@@ -39,13 +39,21 @@ function drawNav() {
     if (me.isSuper) links.push(L('admin-users', 'Users'), L('admin-audit', 'Audit log'));
   }
   $('#plinks')!.replaceChildren(...links);
-  $('#pnavr')!.replaceChildren(...(me && !me.registered && !me.isAdmin ? [h('a', { class: 'btn', href: '#signup' }, 'Finish sign-up')] : me
+  $('#pnavr')!.replaceChildren(...(me && !me.registered && !me.isAdmin ? [h('a', { class: 'btn', href: '#signup' }, 'Finish sign-up'), h('button', { class: 'btn ghost', type: 'button', onclick: logOut }, 'Log out')] : me
     ? [h('a', { class: 'bell', href: '#alerts', 'aria-label': `Notifications, ${unread} unread` }, h('span', { class: 'bi', 'aria-hidden': 'true' }), unread ? h('b', null, unread) : null),
-       h('a', { class: 'btn ghost', href: '#account' }, me.name?.split(' ')[0] || 'Account')]
-    : [h('a', { class: 'btn ghost', href: '#login' }, 'Sign in'), h('a', { class: 'btn', href: '#signup' }, 'Sign up')]));
+       h('a', { class: 'btn ghost', href: '#account' }, me.name?.split(' ')[0] || 'Account'),
+       h('button', { class: 'btn ghost', type: 'button', onclick: logOut }, 'Log out')]
+    : [h('a', { class: 'btn ghost', href: '#login' }, 'Log in'), h('a', { class: 'btn', href: '#signup' }, 'Sign up')]));
   const bell = $('#pnavr .bell .bi');
   if (bell) bell.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>';
 }
+async function logOut() {
+  try { await store.signOut(); } catch (e) { return toast(errText(e), 'err'); }
+  unread = 0; state.next = undefined;
+  toast('You have logged out of SHAADI.');
+  go('login');
+}
+
 async function refreshUnread() {
   if (!store.me) { unread = 0; drawNav(); return; }
   try { unread = (await store.notifications()).filter((n) => !n.read).length; } catch { unread = 0; }
@@ -114,19 +122,39 @@ async function afterSignIn() {
 }
 /** Sign in / sign up on the Claude page: the visitor's Claude account is their sign-in, and this form creates their SHAADI customer profile. */
 async function joinPage(mode: 'in' | 'up') {
-  const me = store.me;
+  const me = store.me ?? store.account ?? null;
   const side = h('div', { class: 'joinside' },
     h('div', { class: 'eyebrow' }, 'SHAADI'),
     h('h2', null, mode === 'in' ? 'Welcome back.' : 'Find your wedding hall.'),
     h('ul', null, ['See halls, prices and which dates are free', 'Send a booking request and follow it live', 'Pay the advance and keep every receipt', 'Plan guests and seating in one place'].map((t) => h('li', null, t))));
   if (!me) {
     return render(h('div', { class: 'join' }, side, h('div', { class: 'joinform' },
-      h('h1', null, mode === 'in' ? 'Sign in' : 'Create your account'),
+      h('h1', null, mode === 'in' ? 'Log in' : 'Create your account'),
       h('p', { class: 'mute' }, 'SHAADI signs you in with your Claude account. On claude.ai you can sign in with Google or your email, so there is no extra password to remember.'),
       h('ol', { class: 'steps' }, h('li', null, 'Sign in to claude.ai in this browser with Google or your email, or create a free Claude account.'), h('li', null, 'Open this SHAADI link again.'), h('li', null, 'Add your name and phone to finish signing up.')),
       h('div', { class: 'row' }, h('a', { class: 'btn', href: 'https://claude.ai/login', target: '_blank', rel: 'noopener' }, 'Sign in to Claude'), h('a', { class: 'btn ghost', href: '#halls' }, 'Browse halls first')))));
   }
-  if (me.registered && mode === 'in') { toast(`Signed in as ${me.name || me.email}.`); return go(state.next ?? (me.isAdmin ? 'admin' : 'my')); }
+  if (mode === 'in') {
+    if (store.me) return go(state.next ?? (store.me.isAdmin ? 'admin' : 'my'));
+    const err = errBox();
+    const btn: HTMLButtonElement = h('button', { class: 'btn', type: 'button', onclick: () => busy(btn, async () => {
+      try {
+        await store.logIn!();
+        await refreshUnread();
+        if (!store.me!.registered && !store.me!.isAdmin) { toast('Logged in. Add your details to finish signing up.'); return go('signup'); }
+        toast(`Welcome back${store.me!.name ? ', ' + store.me!.name.split(' ')[0] : ''}!`);
+        const next = state.next; state.next = undefined;
+        go(next ?? (store.me!.isAdmin ? 'admin' : 'my'));
+      } catch (x) { err.textContent = errText(x); }
+    }) }, 'Log in');
+    return render(h('div', { class: 'join' }, side, h('div', { class: 'joinform' },
+      h('h1', null, 'Log in'),
+      h('p', { class: 'mute' }, 'Log in to see your bookings, guest list, seating plan and payments.'),
+      h('div', { class: 'acct' }, h('span', { class: 'dot' }, (me.name || me.email || '?')[0].toUpperCase()), h('div', null, h('b', null, me.name || 'Your Claude account'), h('div', { class: 'small mute' }, me.email || 'Claude account'))),
+      err, btn,
+      h('p', { class: 'small mute' }, 'Not you? ', h('a', { href: 'https://claude.ai/login', target: '_blank', rel: 'noopener' }, 'Switch account on claude.ai'), '. You log in with your Claude account, which can use Google or your email.'),
+      h('p', { class: 'small' }, 'New to SHAADI? ', h('a', { href: '#signup' }, 'Create an account')))));
+  }
   const err = errBox();
   const f = h('form', { novalidate: true },
     h('div', { class: 'acct' }, h('span', { class: 'dot' }, (me.name || me.email || '?')[0].toUpperCase()), h('div', null, h('b', null, me.name || 'Your Claude account'), h('div', { class: 'small mute' }, me.email || 'Signed in with Claude'))),
@@ -155,8 +183,8 @@ async function joinPage(mode: 'in' | 'up') {
     });
   });
   render(h('div', { class: 'join' }, side, h('div', { class: 'joinform' },
-    h('h1', null, me.registered ? 'Your details' : mode === 'in' ? 'Finish signing in' : 'Create your account'),
-    h('p', { class: 'mute' }, me.registered ? 'Keep your contact details up to date.' : 'You are signed in with Claude. Add your details once to start booking halls.'), f)));
+    h('h1', null, me.registered ? 'Your details' : 'Create your account'),
+    h('p', { class: 'mute' }, me.registered ? 'Keep your contact details up to date.' : 'You are using your Claude account. Add your details once to start booking halls.'), f)));
 }
 
 function socialBlock(): Node | null {
@@ -181,7 +209,7 @@ async function loginPage() {
   const f = h('form', { novalidate: true },
     field('Email', h('input', { id: 'li-email', name: 'email', type: 'email', autocomplete: 'email', required: true, value: state.email ?? '' })),
     field('Password', h('input', { id: 'li-pw', name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
-    err, h('button', { class: 'btn', type: 'submit' }, 'Sign in'));
+    err, h('button', { class: 'btn', type: 'submit' }, 'Log in'));
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = '';
     const v = formData(f);
@@ -226,7 +254,7 @@ async function signupPage() {
     });
   });
   const sb = socialBlock(); if (sb) f.prepend(sb);
-  render(authBox('Create your account', 'Book a hall, track approvals and payments, and plan your guests and seating.', f, h('span', null, 'Already have an account? ', h('a', { href: '#login' }, 'Sign in'))));
+  render(authBox('Create your account', 'Book a hall, track approvals and payments, and plan your guests and seating.', f, h('span', null, 'Already have an account? ', h('a', { href: '#login' }, 'Log in'))));
 }
 
 async function verifyPage() {
@@ -553,11 +581,11 @@ async function profilePage() {
     cards.push(h('div', { class: 'card' }, h('h3', null, 'Profile'), pf), h('div', { class: 'card' }, h('h3', null, 'Password'), pw));
   } else {
     cards.push(h('div', { class: 'card' }, h('h3', null, 'Contact details'), h('p', null, `${me.name || '–'}`, h('br'), `${me.phone || 'No phone yet'}`, h('br'), `${me.email || ''}${me.city ? ' · ' + me.city : ''}`), h('a', { class: 'btn dark', href: '#signup' }, 'Edit details')),
-      h('div', { class: 'card' }, h('h3', null, 'Signing in'), h('p', null, 'You sign in to SHAADI with your Claude account, so there is no separate password here. To sign out, sign out of claude.ai.')));
+      h('div', { class: 'card' }, h('h3', null, 'Signing in'), h('p', null, 'You log in to SHAADI with your Claude account, so there is no separate password here. Log out ends your SHAADI session on this device; to switch Claude accounts, sign out of claude.ai.')));
   }
   render(head('Your account', me.name || me.email || 'Your account', [me.email, roles].filter(Boolean).join(' · '),
       h('button', { class: 'btn ghost', onclick: (e: Event) => busy(e.currentTarget as HTMLButtonElement, async () => { await store.refreshMe(true); drawNav(); await profilePage(); }, 'Access refreshed.') }, 'Refresh my access'),
-      store.kind === 'aws' ? h('button', { class: 'btn red', onclick: async () => { await store.signOut(); unread = 0; toast('Signed out.'); go('halls'); } }, 'Sign out') : h('span')),
+      h('button', { class: 'btn red', onclick: logOut }, 'Log out')),
     h('div', { class: 'grid g2' }, cards));
 }
 
