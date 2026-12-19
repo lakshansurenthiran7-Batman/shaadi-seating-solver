@@ -616,7 +616,7 @@ export async function start(make: () => Promise<any>) {
   if (!s) {
     setStore({ kind: 'artifact', me: null, features: { passwordAuth: false, onlinePay: false, email: false, manageRoles: false } } as any);
     document.body.classList.add('no-portal');
-    if (isPortalHash(location.hash)) render(empty('Bookings are not connected here', 'Open this site on AWS, or inside Claude while signed in, to book halls and manage weddings.', h('a', { class: 'btn', href: '#top' }, 'Back to the 3D hall')));
+    if (isPortalHash(location.hash)) render(empty('Bookings are not connected here', 'Open this site with its backend, or inside Claude while signed in, to book halls and manage weddings.', h('a', { class: 'btn', href: '#top' }, 'Back to the 3D hall')));
     return;
   }
   setStore(s);

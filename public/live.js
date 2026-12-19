@@ -41,10 +41,10 @@ function lightSteps(steps, status) {
 const LABEL = { familiesTogether: 'Families sit together', tablesWithinCapacity: 'No table over 10 seats', grandparentsWarm: 'Grandparents warm, out of the draught', wheelchairsOnAisle: 'Wheelchairs on the aisle, with space', unclesApart: 'The uncles at least 3 tables apart', everyoneSeated: 'Everyone seated' };
 
 if (!ON) {
-  setT('#lvMsg', 'The live demo switches on when this site runs on AWS, or on your computer with npm run local.');
+  setT('#lvMsg', 'The live demo switches on when this site runs with its backend, or on your computer with npm run local.');
   $l('#lvGo').disabled = true;
 } else {
-  setT('#lvMsg', LOCAL ? `Connected to ${LOCAL.engine} on this computer.` : 'Connected to AWS.');
+  setT('#lvMsg', LOCAL ? `Connected to ${LOCAL.engine} on this computer.` : 'Connected to the live backend.');
 }
 
 $l('#lvReset').addEventListener('click', () => { state = base(); lightSteps([], ''); ['#oTable', '#oMoved', '#oTime'].forEach(s => setT(s, '–')); setT('#oSeated', '400'); $l('#lvRules').innerHTML = ''; setT('#lvMsg', 'Back to the 400-guest plan.'); });
@@ -57,7 +57,7 @@ $l('#lvForm').addEventListener('submit', async e => {
   const id = Math.max(...state.groups.map(g => g.id)) + 1, pid = Math.max(...state.groups.flatMap(g => g.guests.map(u => u.id))) + 1;
   const change = { id, name: ($l('#lvName').value.trim() || 'Late family').slice(0, 40), size, elder, wheel: wheel ? 1 : 0, uncle: '', late: true,
     guests: Array.from({ length: size }, (_, k) => ({ id: pid + k, elder: elder && k === 0, wheel: wheel && k === (size > 1 ? 1 : 0) })) };
-  setT('#lvMsg', LOCAL ? 'Starting the workflow on this computer…' : 'Starting the workflow on AWS…');
+  setT('#lvMsg', LOCAL ? 'Starting the workflow on this computer…' : 'Starting the workflow…');
   const t0 = performance.now();
   try {
     const run = await call.reseat({ groups: state.groups, plan: state.plan, change });
@@ -89,6 +89,6 @@ $l('#lvForm').addEventListener('submit', async e => {
       $l('#lvRules').innerHTML = '<li class="x">Not every hard rule could be met, so nothing changed</li>';
     } else setT('#lvMsg', 'The run is taking longer than expected. Please try again.');
   } catch (err) {
-    setT('#lvMsg', 'Could not reach AWS: ' + (err?.message || err));
+    setT('#lvMsg', 'Could not reach the backend: ' + (err?.message || err));
   } finally { busy = false; $l('#lvGo').disabled = false; }
 });

@@ -207,7 +207,7 @@ export async function seatingPage(bookingId: string) {
       h('a', { class: 'btn ghost', href: '#guests-' + b.id }, 'Guest list'), h('a', { class: 'btn ghost', href: '#booking-' + b.id }, 'Booking')),
     h('div', { class: 'card' },
       h('div', { class: 'row between' }, h('div', { class: 'row' }, autoBtn, updBtn, saveBtn), reloadBtn),
-      h('p', { class: 'small mute', style: { margin: '10px 0 6px' } }, store.kind === 'aws' ? 'Runs on AWS: score the hall, repair or re-solve, check every rule, publish.' : 'Runs the same steps as the AWS workflow: score the hall, repair or re-solve, check every rule, publish.'),
+      h('p', { class: 'small mute', style: { margin: '10px 0 6px' } }, store.kind === 'aws' ? 'Runs the seating workflow: score the hall, repair or re-solve, check every rule, publish.' : 'Runs the seating workflow: score the hall, repair or re-solve, check every rule, publish.'),
       flow, h('div', { style: { marginTop: '10px' } }, pending)),
     h('div', { class: 'card', style: { marginTop: '18px' } }, map), h('div', { class: 'card', style: { marginTop: '18px' } }, checks));
   drawFlow(lastRun?.steps ?? [], true);

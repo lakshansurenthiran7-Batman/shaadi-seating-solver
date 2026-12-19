@@ -36,7 +36,7 @@ nav .si{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;bo
 nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;text-decoration:none;font-size:15px;font-weight:600;color:#fff;background:#1d63c7}
 @media(max-width:600px){nav .logo span{display:none}nav .wc,nav .btn{padding:0 13px;font-size:14px}}
 </style>
-<nav><a class="logo" href="#top"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="4.5" fill="#e7c57f"/><g fill="#f6efe2"><circle cx="8.5" r="1.6"/><circle cx="-8.5" r="1.6"/><circle cy="8.5" r="1.6"/><circle cy="-8.5" r="1.6"/><circle cx="6" cy="6" r="1.6"/><circle cx="-6" cy="6" r="1.6"/><circle cx="6" cy="-6" r="1.6"/><circle cx="-6" cy="-6" r="1.6"/></g></svg><span>Shaadi Seating Solver</span></a><div class="nr"><a class="aw" href="#live">Live on AWS</a><a class="wc" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Wheelchair seats</a><a class="si" href="#login">Sign in</a><a class="btn" href="#halls">Book the hall</a></div></nav>
+<nav><a class="logo" href="#top"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="4.5" fill="#e7c57f"/><g fill="#f6efe2"><circle cx="8.5" r="1.6"/><circle cx="-8.5" r="1.6"/><circle cy="8.5" r="1.6"/><circle cy="-8.5" r="1.6"/><circle cx="6" cy="6" r="1.6"/><circle cx="-6" cy="6" r="1.6"/><circle cx="6" cy="-6" r="1.6"/><circle cx="-6" cy="-6" r="1.6"/></g></svg><span>Shaadi Seating Solver</span></a><div class="nr"><a class="aw" href="#live">Live demo</a><a class="wc" href="https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform" target="_blank" rel="noopener">Wheelchair seats</a><a class="si" href="#login">Sign in</a><a class="btn" href="#halls">Book the hall</a></div></nav>
 
 <style>
 #hero{height:1000vh;position:relative;background:var(--night)}
@@ -123,7 +123,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
 </style>
 <section id="live">
   <div class="wrap">
-    <h2>Run a late RSVP on AWS.</h2>
+    <h2>Run a late RSVP live.</h2>
     <p class="sub">Send a late family to the real backend. The re-seat workflow scores the hall, repairs the plan or re-solves it, checks every rule, and the new plan comes back here.</p>
     <div class="lv">
       <div class="lvcard">
@@ -133,7 +133,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
           <label>Guests<select id="lvSize"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label>
           <label class="c"><input type="checkbox" id="lvElder" checked>With a grandparent</label>
           <label class="c"><input type="checkbox" id="lvWheel">With a wheelchair user</label>
-          <button class="btn awsbtn" type="submit" id="lvGo">Send to AWS</button>
+          <button class="btn awsbtn" type="submit" id="lvGo">Run it</button>
           <button class="btn ghost" type="button" id="lvReset" style="color:#eef0f5">Start again with 400 guests</button>
         </form>
         <p id="lvMsg" role="status"></p>
