@@ -62,3 +62,14 @@ Press **Ctrl+C** in the first terminal to stop everything.
 1. **AWS Amplify**: `amplify/` defines the whole cloud backend (Cognito login, DynamoDB data, S3 photos, the Lambda functions and the Step Functions workflow), and `amplify.yml` builds and hosts the site. Show these files; with an AWS account, connecting the repo in the Amplify console deploys it all.
 2. **AWS Step Functions**: the re-seat workflow (`amplify/backend.ts`, exported to `local/reseat-workflow.asl.json`). Show it running in `npm run local:demo` and on the website.
 3. **AWS Lambda**: the seating steps in `amplify/functions/*/handler.ts`, run by SAM CLI. Show the SAM CLI logs in the first terminal as each function runs.
+
+
+## Test payments with Razorpay (Test Mode, no real money)
+
+1. Create a free account at razorpay.com and switch the dashboard to **Test Mode**.
+2. In Test Mode go to **Account & Settings → API Keys → Generate Test Key**.
+3. In the project folder: `cp .env.example .env`, then open `.env` and paste the Key ID (`rzp_test_…`) and the Key Secret. `.env` is git-ignored.
+4. `npm run local`, then open **http://localhost:4000/pay.html**.
+5. Pay with UPI `success@razorpay` (or `failure@razorpay` to show a failure), or a Razorpay test card with any future expiry and any CVV.
+
+How it is checked: this computer's server creates the order (the amount is fixed on the server), then after checkout it checks the HMAC signature with the secret **and** asks Razorpay's API that the payment is captured for that exact order and amount. Only then is a receipt issued and saved to `local/payments.json`. Live keys (`rzp_live_…`) are refused.

@@ -8,3 +8,6 @@ public/app/
 tests/portal/shots/
 tests/portal/guests.csv
 local/build/
+
+.env
+local/payments.json

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHAADI · Pay the advance (test mode)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;700&display=swap">
+<style>
+:root{--night:#0b0c12;--ivory:#f6f0e6;--card:#fffaf2;--ink:#241b14;--mute:#6f6255;--gold:#a97c2f;--line:rgba(36,27,20,.14);--red:#b3402a;--green:#1f6435}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ivory);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(38px,5vw,54px)}h2{font-size:30px}
+nav{margin:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 20px;border-radius:999px;background:rgba(14,12,18,.94);color:#f6efe2}
+nav a{color:inherit;text-decoration:none}
+nav .logo{font:600 20px/1 "Cormorant Garamond",serif;display:flex;align-items:center;gap:10px}
+main{max-width:1100px;margin:0 auto;padding:24px clamp(16px,4vw,40px) 70px}
+.eyebrow{font-size:14px;color:var(--gold);font-weight:700;margin-bottom:6px}
+.lead{color:var(--mute);max-width:640px;margin:0 0 22px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
+.card{background:var(--card);border-radius:20px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px rgba(60,40,10,.05);padding:24px}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;margin-bottom:14px}
+input{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid rgba(36,27,20,.22);background:#fff;font:inherit;font-weight:400}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:linear-gradient(#e9cd8c,#c99a45);color:#2a1d0f;font:700 16px Manrope,sans-serif;cursor:pointer;box-shadow:0 6px 24px rgba(201,154,69,.35);width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1px currentColor;width:auto;min-height:40px;font-size:14px}
+:focus-visible{outline:2px solid #6aa8ff;outline-offset:3px}
+.sum{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.sum b{font-family:"Cormorant Garamond",serif;font-size:24px;color:var(--gold)}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;background:#fff1cc;color:#6a4b00;font-size:13px;font-weight:700}
+.note{padding:12px 16px;border-radius:14px;background:#dcebff;color:#173f7a;font-size:14px;margin:14px 0 0}
+.note code{background:#fff;padding:1px 6px;border-radius:6px}
+.err{color:var(--red);font-weight:600;font-size:14px;min-height:1em;margin:10px 0 0}
+.ok{padding:14px 16px;border-radius:14px;background:#d9f1df;color:var(--green);font-weight:600}
+.checks{list-style:none;padding:0;margin:10px 0}.checks li{padding:4px 0}.checks li::before{content:"✓ ";color:var(--green);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}
+.muted{color:var(--mute);font-size:14px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav><a class="logo" href="/">SHAADI</a><a class="btn ghost" href="/">Back to the hall</a></nav>
+<main>
+  <div class="eyebrow">Hall booking · advance payment</div>
+  <h1>Pay the advance</h1>
+  <p class="lead">A real Razorpay checkout in <b>Test Mode</b>: no money moves. This computer's server creates the order and then checks the payment with Razorpay before issuing a receipt, so the browser is never trusted on its own.</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="bk">
+      <h2 id="bk">Booking</h2>
+      <form id="f" novalidate>
+        <label>Couple <input id="couple" value="Priya & Karthik" autocomplete="off"></label>
+        <label>Hall <input id="hall" value="Sri Krishna Mahal" autocomplete="off"></label>
+        <div class="two">
+          <label>Wedding date <input id="date" type="date" value="2027-02-14"></label>
+          <label>Hall total (₹) <input id="total" type="number" min="1" step="1" value="250000"></label>
+        </div>
+        <label>Advance to confirm (%) <input id="pct" type="number" min="1" max="100" value="20"></label>
+        <div class="sum"><span>Advance due now</span><b id="adv">₹50,000</b></div>
+        <p class="muted" id="status" role="status">Checking the payment server…</p>
+        <button class="btn" id="pay" type="submit" disabled>Pay advance with Razorpay</button>
+        <p class="err" id="err" role="alert"></p>
+      </form>
+      <div class="note"><b>Test Mode details</b><br>Choose <b>UPI</b> and enter <code>success@razorpay</code> for a successful payment, or <code>failure@razorpay</code> to see a failure. For cards, use a test card from Razorpay's test-card list, with any future expiry date and any CVV.</div>
+    </section>
+
+    <section class="card" aria-labelledby="rc">
+      <h2 id="rc">Receipt</h2>
+      <div id="receipt"><p class="muted">The receipt appears here once Razorpay confirms the payment.</p></div>
+      <h3 style="margin-top:22px;font-size:22px">Test payments on this computer</h3>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Couple</th><th>Amount</th><th>Method</th><th>Payment ID</th></tr></thead><tbody id="hist"></tbody></table></div>
+    </section>
+  </div>
+</main>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+  const text = (tag, t, cls) => { const e = document.createElement(tag); e.textContent = t; if (cls) e.className = cls; return e; };
+  const adv = () => Math.max(1, Math.round((+$('total').value || 0) * Math.min(100, Math.max(1, +$('pct').value || 25)) / 100));
+  const drawAdv = () => { $('adv').textContent = inr(adv()); };
+  $('f').addEventListener('input', drawAdv); drawAdv();
+
+  async function history() {
+    const rows = await fetch('/local/pay/history').then((r) => r.json()).catch(() => []);
+    const tb = $('hist'); tb.replaceChildren();
+    if (!rows.length) { const tr = document.createElement('tr'); const td = text('td', 'No test payments yet.', 'muted'); td.colSpan = 5; tr.append(td); tb.append(tr); return; }
+    for (const p of rows) { const tr = document.createElement('tr'); tr.append(text('td', new Date(p.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })), text('td', p.couple), text('td', inr(p.amount)), text('td', p.method), text('td', p.paymentId)); tb.append(tr); }
+  }
+
+  function showReceipt(r) {
+    const box = $('receipt'); box.replaceChildren();
+    box.append(text('p', `Payment verified: ${inr(r.amount)} received`, 'ok'));
+    const t = document.createElement('table');
+    for (const [k, v] of [['Receipt', r.number], ['Couple', r.couple], ['Hall', r.hall], ['Wedding date', r.date || '–'], ['Hall total', inr(r.total)], ['Advance paid', inr(r.amount)], ['Balance still due', inr(r.total - r.amount)], ['Method', r.method], ['Razorpay payment ID', r.paymentId], ['Razorpay order ID', r.orderId]]) {
+      const tr = document.createElement('tr'); tr.append(text('th', k), text('td', String(v))); t.append(tr);
+    }
+    box.append(t);
+    const ul = document.createElement('ul'); ul.className = 'checks';
+    ul.append(text('li', 'Signature checked on the server with the secret key'), text('li', `Razorpay reports the payment as "${r.checks.razorpayStatus}"`), text('li', 'Amount matches the order created by the server'));
+    box.append(ul);
+  }
+
+  const loadScript = () => new Promise((res, rej) => { if (window.Razorpay) return res(); const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load Razorpay checkout. Check the internet connection.')); document.head.append(s); });
+
+  (async () => {
+    const c = await fetch('/local/pay/config').then((r) => r.json()).catch(() => null);
+    if (!c) { $('status').textContent = 'Start the server with npm run local, then open this page from http://localhost:4000/pay.html.'; return; }
+    if (!c.ready) { $('status').textContent = 'Add your Razorpay Test Mode keys to a .env file (see local/README.md), then restart npm run local.'; return; }
+    if (!c.testMode) { $('status').textContent = 'Only Test Mode keys (rzp_test_…) are allowed here.'; return; }
+    $('status').innerHTML = '<span class="badge">Razorpay Test Mode</span> No real money moves.';
+    $('pay').disabled = false;
+    history();
+  })();
+
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('pay'); $('err').textContent = ''; btn.disabled = true; btn.textContent = 'Opening Razorpay…';
+    try {
+      const o = await fetch('/local/pay/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ couple: $('couple').value, hall: $('hall').value, date: $('date').value, total: $('total').value, advancePercent: $('pct').value }) }).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; });
+      await loadScript();
+      await new Promise((resolve) => {
+        const rzp = new window.Razorpay({
+          key: o.keyId, order_id: o.orderId, amount: o.amount, currency: o.currency, name: 'SHAADI', description: `Advance for ${o.booking.hall}, ${o.booking.date || ''}`.trim(), theme: { color: '#c99a45' },
+          handler: async (r) => {
+            btn.textContent = 'Checking with Razorpay…';
+            try {
+              const rec = await fetch('/local/pay/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }) }).then(async (x) => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j; });
+              showReceipt(rec); history();
+            } catch (err) { $('err').textContent = err.message; }
+            resolve();
+          },
+          modal: { ondismiss: resolve },
+        });
+        rzp.on('payment.failed', (r) => { $('err').textContent = 'Payment failed: ' + (r?.error?.description || 'please try again') + '. Nothing was recorded.'; });
+        rzp.open();
+      });
+    } catch (err) { $('err').textContent = err.message; }
+    btn.disabled = false; btn.textContent = 'Pay advance with Razorpay';
+  });
+}
+</script>
+</body>
+</html>

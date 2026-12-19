@@ -6,7 +6,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createConnection } from 'node:net';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,25 @@ const SFN_ENDPOINT = process.env.SFN_ENDPOINT || `http://localhost:${SFN_PORT}`;
 const SKIP_INFRA = process.env.SKIP_INFRA === '1'; // tests only: use an already running Step Functions endpoint
 const ACCOUNT = '123456789012', REGION = 'us-east-1';
 const children = [];
+
+// Razorpay Test Mode keys from a .env file next to package.json (never commit it):
+//   RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+//   RAZORPAY_KEY_SECRET=xxxxxxxxxxxx
+const envFile = join(root, '.env');
+if (existsSync(envFile)) for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+  if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+}
+const RZP_ID = process.env.RAZORPAY_KEY_ID ?? '', RZP_SECRET = process.env.RAZORPAY_KEY_SECRET ?? '';
+const PAYMENTS = join(here, 'payments.json');
+const paymentsLog = () => { try { return JSON.parse(readFileSync(PAYMENTS, 'utf8')); } catch { return []; } };
+const rzp = async (path, init = {}) => {
+  const r = await fetch((process.env.RAZORPAY_API_BASE || 'https://api.razorpay.com/v1') + path, { ...init, headers: { authorization: 'Basic ' + Buffer.from(`${RZP_ID}:${RZP_SECRET}`).toString('base64'), 'content-type': 'application/json', ...(init.headers ?? {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error?.description ?? `Razorpay answered ${r.status}`);
+  return j;
+};
+const pending = new Map(); // orderId → what was ordered, so the amount can't be changed in the browser
 
 const say = (m) => console.log(`\x1b[33m▸\x1b[0m ${m}`);
 const fail = (m) => { console.error(`\x1b[31m✖ ${m}\x1b[0m`); cleanup(); process.exit(1); };
@@ -109,6 +129,39 @@ createServer(async (req, res) => {
     if (url.pathname === '/local/reseat' && req.method === 'POST') return send(res, 200, await startReseat({ arguments: { payload: await readBody(req) } }));
     if (url.pathname === '/local/status') return send(res, 200, await getReseat({ arguments: { executionArn: url.searchParams.get('arn') ?? '' } }));
     if (url.pathname === '/amplify_outputs.json') return send(res, 404, { error: 'not on AWS' });
+
+    // ---- Razorpay Test Mode: the server creates the order and verifies the payment; the browser is never trusted ----
+    if (url.pathname === '/local/pay/config') return send(res, 200, { ready: !!(RZP_ID && RZP_SECRET), testMode: RZP_ID.startsWith('rzp_test_'), keyId: RZP_ID });
+    if (url.pathname === '/local/pay/history') return send(res, 200, paymentsLog().slice(-20).reverse());
+    if (url.pathname === '/local/pay/order' && req.method === 'POST') {
+      if (!RZP_ID || !RZP_SECRET) return send(res, 400, { error: 'Add your Razorpay Test Mode keys to .env first (see local/README.md).' });
+      if (!RZP_ID.startsWith('rzp_test_')) return send(res, 400, { error: 'Only Test Mode keys (rzp_test_…) are allowed in this demo.' });
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const total = Math.round(Number(b.total)), pct = Math.min(100, Math.max(1, Math.round(Number(b.advancePercent) || 25)));
+      if (!Number.isFinite(total) || total < 1 || total > 5_000_000) return send(res, 400, { error: 'Enter a total between ₹1 and ₹50,00,000.' });
+      const amount = Math.max(1, Math.round((total * pct) / 100));
+      const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+      const booking = { couple: clean(b.couple, 80) || 'Wedding', hall: clean(b.hall, 80) || 'SHAADI hall', date: clean(b.date, 10), total, advancePercent: pct, amount };
+      const order = await rzp('/orders', { method: 'POST', body: JSON.stringify({ amount: amount * 100, currency: 'INR', receipt: 'shaadi-' + Date.now(), notes: { couple: booking.couple, hall: booking.hall, date: booking.date } }) });
+      pending.set(order.id, booking);
+      return send(res, 200, { keyId: RZP_ID, orderId: order.id, amount: order.amount, currency: order.currency, booking });
+    }
+    if (url.pathname === '/local/pay/verify' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const orderId = String(b.orderId ?? ''), paymentId = String(b.paymentId ?? ''), signature = String(b.signature ?? '');
+      const booking = pending.get(orderId);
+      if (!booking) return send(res, 400, { error: 'Unknown order. Start the payment again.' });
+      const want = createHmac('sha256', RZP_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
+      const sigOk = want.length === signature.length && timingSafeEqual(Buffer.from(want), Buffer.from(signature));
+      if (!sigOk) return send(res, 400, { error: 'Signature did not match. The payment was not recorded.' });
+      const pay = await rzp('/payments/' + encodeURIComponent(paymentId));
+      const statusOk = ['captured', 'authorized'].includes(pay.status), orderOk = pay.order_id === orderId, amountOk = pay.amount === booking.amount * 100;
+      if (!statusOk || !orderOk || !amountOk) return send(res, 400, { error: `Razorpay has not confirmed this payment (status: ${pay.status}).` });
+      const receipt = { number: 'SHD-' + paymentId.slice(-8).toUpperCase(), at: new Date().toISOString(), ...booking, paymentId, orderId, method: pay.method, status: pay.status, email: pay.email, contact: pay.contact, checks: { signature: true, razorpayStatus: pay.status, amountMatches: true } };
+      pending.delete(orderId);
+      writeFileSync(PAYMENTS, JSON.stringify([...paymentsLog(), receipt], null, 2));
+      return send(res, 200, receipt);
+    }
     let file = normalize(join(root, 'public', decodeURIComponent(url.pathname)));
     if (!file.startsWith(join(root, 'public'))) return send(res, 403, { error: 'forbidden' });
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
@@ -121,6 +174,7 @@ createServer(async (req, res) => {
   console.log(`\n\x1b[32m✔ SHAADI is running on your computer with AWS Lambda (SAM CLI) and AWS Step Functions Local.\x1b[0m`);
   console.log(`  Website:          http://localhost:${PORT}/`);
   console.log(`  Live AWS demo:    http://localhost:${PORT}/#live`);
+  console.log(`  Test payment:     http://localhost:${PORT}/pay.html   ${RZP_ID ? (RZP_ID.startsWith('rzp_test_') ? '(Razorpay Test Mode keys found)' : '(only rzp_test_ keys are allowed)') : '(add Razorpay Test Mode keys to .env)'}`);
   console.log(`  Terminal demo:    npm run local:demo   (in a second terminal)`);
   console.log('  Press Ctrl+C to stop.\n');
 });
