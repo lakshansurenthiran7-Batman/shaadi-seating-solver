@@ -64,6 +64,7 @@ export async function awsStore(): Promise<Store | null> {
       return { booking: bk(b), payments: payments.map((p) => clean<any>(p)), invoices: invoices.map((i) => ({ ...clean<any>(i), lines: j(i.lines) ?? [], billTo: j(i.billTo) ?? {} })) };
     },
     async setStatus(id, status, note) { await ops.setBookingStatus(id, status, note); },
+    async changeDate(id, date, slot, note) { await ops.changeBookingDate(id, date, slot, note); },
     async recordPayment(a) { await ops.recordPayment(a); },
     async payOnline(b, kind) {
       const order = await ops.createPaymentOrder(b.id, kind);

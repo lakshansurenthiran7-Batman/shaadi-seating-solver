@@ -90,6 +90,11 @@ body.po>*:not(#portal):not(script):not(style){display:none!important}
 #portal .sbtn{width:100%;justify-content:flex-start;gap:12px;background:#fff;box-shadow:inset 0 0 0 1px rgba(36,27,20,.22);color:var(--ink)}
 #portal .sicon{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--night);color:#e7c57f;font-weight:700;font-size:13px;flex:none}
 #portal .or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:6px 0 2px}#portal .or::before,#portal .or::after{content:"";flex:1;height:1px;background:var(--line)}
+#portal .datebar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:-6px 0 18px;padding:14px 18px;border-radius:16px;background:var(--night);color:#f6efe2}
+#portal .datebar b{display:block;font:600 22px/1.2 "Cormorant Garamond",serif;color:#e7c57f}#portal .datebar .mute{color:#cbbfa9}
+#portal .datebar .btn.ghost{color:#f6efe2}
+#portal .cal button.day{padding:8px 0;border-radius:8px;border:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font:inherit;font-size:13px}
+#portal .cal button.day:hover{box-shadow:inset 0 0 0 2px var(--gold)}#portal .cal button.day.half{background:linear-gradient(135deg,#fff 50%,#f1c9bd 50%)}
 #portal .auth{max-width:440px;margin:4vh auto 0}
 #portal .auth .card{padding:30px}
 #portal .auth form{display:flex;flex-direction:column;gap:14px}

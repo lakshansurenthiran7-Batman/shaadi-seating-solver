@@ -6,7 +6,7 @@
 // Database rules (declared with the page) keep each customer's records to themselves and let only
 // Editors and the owner approve bookings, record payments and change halls.
 import type { Store, Me, Hall, Booking, Payment, Invoice, Guest, Note, Seating } from './store';
-import { validateBooking, price, canChange, checkPayment, lockIds, invoiceNumber, type Status } from '../../amplify/functions/shared/booking-rules';
+import { validateBooking, price, canChange, checkPayment, checkDateChange, lockIds, invoiceNumber, type Status, type Slot } from '../../amplify/functions/shared/booking-rules';
 import { computeStats } from './stats';
 import { localSolve } from './local-solve';
 import { todayIST } from './ui';
@@ -242,6 +242,44 @@ export async function artifactStore(): Promise<Store | null> {
       const words: Record<string, string> = { APPROVED: `approved. Please pay the advance of ${money(b.advanceDue)} to confirm it.`, REJECTED: 'not accepted by the hall.', CONFIRMED: 'confirmed.', CANCELLED: 'cancelled.', COMPLETED: 'completed. Thank you for celebrating with us.' };
       await note(b.customerOwner, `Booking ${status.toLowerCase()}: ${b.hallName}, ${b.date}`, `Your booking for ${b.brideName} & ${b.groomName} was ${words[status]}${n ? `\nNote from the hall: ${n}` : ''}`, `BOOKING_${status}`, id);
       await audit(`BOOKING_${status}`, id, { from: b.status, to: status, note: n ?? '' });
+    },
+    async changeDate(id, date, slot, n) {
+      const me = need();
+      const b = await findBooking(id);
+      if (!b) throw new Error('Booking not found.');
+      const hall = await s.getHall(b.hallId);
+      const admin = adminOf(hall) || adminOf(b);
+      if (!admin && b.customerOwner !== me.id) throw new Error('You cannot change this booking.');
+      const st = ((b as any).ledgerStatus ?? b.status) as Status;
+      const err = checkDateChange({ status: st, date: b.date, slot: b.slot }, date, slot, todayIST(), admin ? 'ADMIN' : 'OWNER', hall);
+      if (err) throw new Error(err);
+      const key = (l: string) => l.replace(/#/g, '_');
+      const oldL = lockIds(b.hallId, b.date, b.slot).map(key), newL = lockIds(b.hallId, date, slot as Slot).map(key);
+      for (const l of newL) { const d = await db.doc(`slots/${l}`).get(); if (d.exists && (d.data() as any).bookingId !== id) throw new Error('That date and slot is already booked at this hall.'); }
+      const p = hall ? price(hall, slot as Slot) : { total: b.total, advanceDue: b.advanceDue };
+      const line = `Date changed from ${b.date} (${b.slot.replace('_', ' ').toLowerCase()}) to ${date} (${slot.replace('_', ' ').toLowerCase()})${n ? ': ' + n : ''}`;
+      if (st === 'APPROVED' || st === 'CONFIRMED') {
+        for (const l of newL.filter((x) => !oldL.includes(x))) {
+          const ref = db.doc(`slots/${l}`);
+          const lease = await ref.acquire({ holder: me.id + ':' + id, ttlMs: 8000 });
+          if (!lease.acquired) throw new Error('Someone else is booking that slot right now. Try again in a few seconds.');
+          const cur = await ref.get();
+          if (cur.exists && (cur.data() as any).bookingId !== id) throw new Error('That date and slot is already booked at this hall.');
+          await ref.set({ hallId: b.hallId, date, half: l.split('_').pop(), bookingId: id, takenAt: nowISO() });
+        }
+        for (const l of oldL.filter((x) => !newL.includes(x))) { const r = db.doc(`slots/${l}`); const c = await r.get(); if (c.exists && (c.data() as any).bookingId === id) await r.delete(); }
+      }
+      // The request holds the date (the customer's own record); the hall's record holds the price.
+      const reqRef = db.doc(`people/${b.customerOwner}/bookings/${id}`);
+      const req: any = structuredClone((await reqRef.get()).data());
+      if (admin) {
+        await reqRef.set({ ...req, date, slot, total: p.total, advanceDue: p.advanceDue });
+        await writeStatus(b, { status: st, total: p.total, advanceDue: p.advanceDue, paid: b.paid, refunded: b.refunded, adminNote: b.adminNote ?? '' }, { note: line });
+        await note(b.customerOwner, `Wedding date changed to ${date}`, `${b.brideName} & ${b.groomName} at ${b.hallName} is now on ${date} (${slot.replace('_', ' ').toLowerCase()}).${p.total !== b.total ? ` New total: ${money(p.total)}.` : ''}${n ? `\nNote: ${n}` : ''}`, 'BOOKING_DATE', id);
+        await audit('BOOKING_DATE_CHANGED', id, { from: `${b.date} ${b.slot}`, to: `${date} ${slot}`, note: n ?? '' });
+      } else {
+        await reqRef.set({ ...req, date, slot, total: p.total, advanceDue: p.advanceDue, history: [...(req.history ?? []), { at: nowISO(), by: myEmail || 'Customer', note: line }] });
+      }
     },
     async recordPayment(a) {
       const b = await findBooking(a.bookingId);

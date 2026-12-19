@@ -60,6 +60,7 @@ export async function listAll<T>(fn: (o: { nextToken?: string | null }) => Promi
 export const ops = {
   requestBooking: async (input: object) => json(unwrap(await client.mutations.requestBooking({ input: JSON.stringify(input) }))),
   setBookingStatus: async (bookingId: string, status: string, note?: string) => json(unwrap(await client.mutations.setBookingStatus({ bookingId, status, note }))),
+  changeBookingDate: async (bookingId: string, date: string, slot: string, note?: string) => json(unwrap(await client.mutations.changeBookingDate({ bookingId, date, slot, note }))),
   recordPayment: async (a: { bookingId: string; kind: string; amount: number; method?: string; reference?: string }) => json(unwrap(await client.mutations.recordPayment(a))),
   createPaymentOrder: async (bookingId: string, kind: string) => json(unwrap(await client.mutations.createPaymentOrder({ bookingId, kind }))),
   verifyPayment: async (a: { bookingId: string; orderId: string; paymentId: string; signature: string }) => json(unwrap(await client.mutations.verifyPayment(a))),

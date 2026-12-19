@@ -239,6 +239,8 @@ const schema = a.schema({
     .authorization((allow) => [allow.authenticated()]).handler(a.handler.function(hallOps)),
   setBookingStatus: a.mutation().arguments({ bookingId: a.id().required(), status: a.string().required(), note: a.string() }).returns(a.json())
     .authorization((allow) => [allow.authenticated()]).handler(a.handler.function(hallOps)),
+  changeBookingDate: a.mutation().arguments({ bookingId: a.id().required(), date: a.string().required(), slot: a.string().required(), note: a.string() }).returns(a.json())
+    .authorization((allow) => [allow.authenticated()]).handler(a.handler.function(hallOps)),
   recordPayment: a.mutation().arguments({ bookingId: a.id().required(), kind: a.string().required(), amount: a.float().required(), method: a.string(), reference: a.string() }).returns(a.json())
     .authorization((allow) => [allow.groups(['SUPER_ADMIN', 'HALL_ADMIN'])]).handler(a.handler.function(hallOps)),
   createPaymentOrder: a.mutation().arguments({ bookingId: a.id().required(), kind: a.string().required() }).returns(a.json())

@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-cognito-identity-provider';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { audit, byField, ddb, get, item, money, newId, notify, now, put, scanAll, setFields, table } from '../shared/db';
-import { canChange, checkPayment, invoiceNumber, lockIds, price, validateBooking, ACTIVE, type Slot, type Status } from '../shared/booking-rules';
+import { canChange, checkDateChange, checkPayment, invoiceNumber, lockIds, price, validateBooking, ACTIVE, type Slot, type Status } from '../shared/booking-rules';
 
 const cognito = new CognitoIdentityProviderClient({});
 const POOL = () => process.env.USER_POOL_ID!;
@@ -118,6 +118,40 @@ async function setBookingStatus(c: Caller, bookingId: string, status: Status, no
   if (!admin) await notify({ email: hall?.adminEmails ?? [], kind: 'BOOKING_CANCELLED', bookingId: b.id, title: `Customer cancelled: ${b.hallName}, ${b.date}`, body: `${b.customerName} cancelled the booking for ${b.date}.` });
   await audit(c, `BOOKING_${status}`, b.id, { from: b.status, to: status, note }, hall ?? { id: b.hallId, adminIds: b.adminIds });
   return { booking: { ...b, status, history } };
+}
+
+/** Moves a wedding to a new date or slot. For approved bookings the old slot is freed and the new one taken in one step. */
+async function changeBookingDate(c: Caller, bookingId: string, date: string, slot: Slot, note?: string) {
+  const b = await get('Booking', bookingId);
+  if (!b) throw new UserError('Booking not found.');
+  const admin = isAdminOf(c, b), owner = b.customerOwner === c.owner;
+  if (!admin && !owner) throw new UserError('You cannot change this booking.');
+  const hall = await get('Hall', b.hallId);
+  const err = checkDateChange(b, date, slot, today(), admin ? 'ADMIN' : 'OWNER', hall);
+  if (err) throw new UserError(err);
+  const oldLocks = lockIds(b.hallId, b.date, b.slot as Slot), newLocks = lockIds(b.hallId, date, slot);
+  for (const id of newLocks) { const l = await get('SlotLock', id); if (l && l.bookingId !== b.id) throw new UserError('That date and slot is already booked at this hall.'); }
+  const p = hall ? price(hall, slot) : { total: b.total, advanceDue: b.advanceDue };
+  const t = now();
+  const history = pushHistory(b, { by: c.email, note: `Date changed from ${b.date} (${String(b.slot).replace('_', ' ').toLowerCase()}) to ${date} (${slot.replace('_', ' ').toLowerCase()})${note ? ': ' + note : ''}` });
+  const active = ACTIVE.includes(b.status);
+  try {
+    await ddb.send(new TransactWriteCommand({ TransactItems: [
+      { Update: { TableName: table('Booking'), Key: { id: b.id }, ConditionExpression: '#s = :st AND #d = :od',
+        UpdateExpression: 'SET #d = :nd, slot = :ns, total = :tot, advanceDue = :adv, history = :h, updatedAt = :t',
+        ExpressionAttributeNames: { '#s': 'status', '#d': 'date' }, ExpressionAttributeValues: { ':st': b.status, ':od': b.date, ':nd': date, ':ns': slot, ':tot': p.total, ':adv': p.advanceDue, ':h': history, ':t': t } } },
+      ...(active ? oldLocks.filter((id) => !newLocks.includes(id)).map((id) => ({ Delete: { TableName: table('SlotLock'), Key: { id }, ConditionExpression: 'bookingId = :b', ExpressionAttributeValues: { ':b': b.id } } })) : []),
+      ...(active ? newLocks.filter((id) => !oldLocks.includes(id)).map((id) => ({ Put: { TableName: table('SlotLock'), ConditionExpression: 'attribute_not_exists(id)', Item: { id, hallId: b.hallId, date, half: id.split('#')[2], bookingId: b.id, __typename: 'SlotLock', createdAt: t, updatedAt: t } } })) : []),
+    ] }));
+  } catch (e: any) {
+    if (e?.name === 'TransactionCanceledException') throw new UserError('That slot was just taken, or the booking changed. Refresh and try again.');
+    throw e;
+  }
+  const msg = `${b.brideName} & ${b.groomName} at ${b.hallName} is now on ${date} (${slot.replace('_', ' ').toLowerCase()}).${p.total !== b.total ? ` New total: ${money(p.total)}.` : ''}${note ? `\nNote: ${note}` : ''}`;
+  await notify({ owner: b.customerOwner, email: b.customerEmail, phone: b.phone, kind: 'BOOKING_DATE', bookingId: b.id, title: `Wedding date changed to ${date}`, body: msg });
+  if (!admin) await notify({ email: hall?.adminEmails ?? [], kind: 'BOOKING_DATE', bookingId: b.id, title: `Customer moved a request to ${date}`, body: msg });
+  await audit(c, 'BOOKING_DATE_CHANGED', b.id, { from: `${b.date} ${b.slot}`, to: `${date} ${slot}`, note }, hall ?? { id: b.hallId, adminIds: b.adminIds });
+  return { booking: { ...b, date, slot, total: p.total, advanceDue: p.advanceDue, history } };
 }
 
 // ---------- Payments ----------
@@ -380,6 +414,7 @@ export const handler = async (event: any) => {
     switch (f) {
       case 'requestBooking': return await requestBooking(c, a.input);
       case 'setBookingStatus': return await setBookingStatus(c, String(a.bookingId), String(a.status) as Status, a.note ? String(a.note).slice(0, 500) : undefined);
+      case 'changeBookingDate': return await changeBookingDate(c, String(a.bookingId), String(a.date), String(a.slot) as Slot, a.note ? String(a.note).slice(0, 300) : undefined);
       case 'recordPayment': return await recordPayment(c, a);
       case 'createPaymentOrder': return await createPaymentOrder(c, String(a.bookingId), String(a.kind));
       case 'verifyPayment': return await verifyPayment(c, a);

@@ -59,6 +59,7 @@ export interface Store {
   adminBookings(): Promise<Booking[]>;
   getBooking(id: string): Promise<{ booking: Booking; payments: Payment[]; invoices: Invoice[] } | null>;
   setStatus(id: string, status: string, note?: string): Promise<void>;
+  changeDate(id: string, date: string, slot: string, note?: string): Promise<void>;
   recordPayment(a: { bookingId: string; kind: string; amount: number; method?: string; reference?: string }): Promise<void>;
   payOnline?(b: Booking, kind: string): Promise<void>;
   getInvoice(id: string): Promise<{ invoice: Invoice; booking: Booking | null } | null>;

@@ -26,7 +26,8 @@ export const head = (eyebrow: string, title: string, text?: string, ...right: No
   h('div', { class: 'head' }, h('div', null, h('div', { class: 'eyebrow' }, eyebrow), h('h1', null, title), text ? h('p', null, text) : null), right.length ? h('div', { class: 'row' }, ...right) : null);
 
 let unread = 0, landingY = 0;
-const state: { next?: string; email?: string } = {};
+const state: { next?: string; email?: string; date?: string } = {};
+export const WFORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdk7faaDLYGgPf-G0N6Ckww7rmVWukoYTis-yzPtgfPwjxftA/viewform';
 
 function drawNav() {
   const r = location.hash.slice(1);
@@ -141,6 +142,7 @@ async function joinPage(mode: 'in' | 'up') {
       try {
         await store.logIn!();
         await refreshUnread();
+        fillHomeDate();
         if (!store.me!.registered && !store.me!.isAdmin) { toast('Logged in. Add your details to finish signing up.'); return go('signup'); }
         toast(`Welcome back${store.me!.name ? ', ' + store.me!.name.split(' ')[0] : ''}!`);
         const next = state.next; state.next = undefined;
@@ -340,7 +342,10 @@ function calendar(hallId: string, holder: HTMLElement) {
         const ds = `${month}-${String(d).padStart(2, '0')}`, k = a.taken?.[ds] ?? [];
         const cls = a.blocked?.includes(ds) ? 'blk' : k.length >= 2 ? 'full' : k.length ? 'half' : '';
         const what = cls === 'blk' ? 'closed' : cls === 'full' ? 'fully booked' : cls === 'half' ? `${k.includes('AM') ? 'morning' : 'evening'} booked` : 'free';
-        cells.push(h('span', { class: cls + (ds < t ? ' past' : ''), title: `${fmtDate(ds)}: ${what}`, 'aria-label': `${fmtDate(ds)}: ${what}` }, d));
+        const free = cls !== 'blk' && cls !== 'full' && ds >= t;
+        cells.push(free
+          ? h('button', { type: 'button', class: 'day ' + cls, title: `${fmtDate(ds)}: ${what}. Book this date`, 'aria-label': `${fmtDate(ds)}: ${what}. Book this date`, onclick: () => { state.date = ds; go('book-' + hallId); } }, d)
+          : h('span', { class: cls + (ds < t ? ' past' : ''), title: `${fmtDate(ds)}: ${what}`, 'aria-label': `${fmtDate(ds)}: ${what}` }, d));
       }
       const label = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
       const shift = (n: number) => { const d = new Date(Date.UTC(y, m - 1 + n, 1)); month = d.toISOString().slice(0, 7); draw(); };
@@ -369,7 +374,7 @@ async function hallPage(id: string) {
           h('div', { class: 'stat' }, h('b', null, `${x.advancePercent ?? 25}%`), h('span', null, 'advance to confirm'))),
         h('p', null, h('b', null, 'Full day: '), inr(x.priceFullDay), h('br'), h('b', null, 'Morning or evening: '), inr(half)),
         h('div', { class: 'tags' }, (x.facilities ?? []).map((f) => h('span', null, f)))),
-      h('div', { class: 'card' }, h('h3', null, 'Which dates are free'), h('p', { class: 'mute small' }, 'Dates already approved for another wedding are marked. A request for a taken slot is refused automatically.'), cal)));
+      h('div', { class: 'card' }, h('h3', null, 'Which dates are free'), h('p', { class: 'mute small' }, 'Choose a free date to book it. Dates already approved for another wedding are marked, and a request for a taken slot is refused automatically.'), cal)));
   calendar(x.id, cal);
 }
 
@@ -387,7 +392,7 @@ async function bookPage(hallId: string) {
       field('Your name', h('input', { id: 'bk-name', name: 'customerName', required: true, value: me.name, autocomplete: 'name' })),
       field('Phone', h('input', { id: 'bk-phone', name: 'phone', type: 'tel', required: true, value: me.phone, autocomplete: 'tel', placeholder: '+91 98765 43210' })),
       field('Email', h('input', { id: 'bk-email', name: 'customerEmail', type: 'email', required: true, value: me.email, autocomplete: 'email' })),
-      field('Wedding date', h('input', { id: 'bk-date', name: 'date', type: 'date', required: true, min: todayIST() })),
+      field('Wedding date', h('input', { id: 'bk-date', name: 'date', type: 'date', required: true, min: todayIST(), value: state.date ?? '' })),
       field('Time slot', h('select', { id: 'bk-slot', name: 'slot', required: true }, h('option', { value: 'FULL_DAY' }, `Full day: ${inr(x.priceFullDay)}`), h('option', { value: 'MORNING' }, `Morning: ${inr(half)}`), h('option', { value: 'EVENING' }, `Evening: ${inr(half)}`))),
       field('Event', h('select', { id: 'bk-event', name: 'eventType' }, ['Wedding', 'Reception', 'Engagement', 'Mehendi / Sangeet', 'Wedding + Reception'].map((t) => h('option', null, t)))),
       field('Expected guests', h('input', { id: 'bk-guests', name: 'guestCount', type: 'number', min: 1, max: x.capacity, required: true }), `This hall seats up to ${x.capacity}.`)),
@@ -448,6 +453,15 @@ async function bookingPage(id: string) {
         custActions.push(pb);
       } else custActions.push(h('p', { class: 'notice' }, `Pay the hall by UPI, bank transfer or cash. The hall records it here and a receipt appears below. ${b.status === 'APPROVED' ? `Advance due now: ${inr(advLeft)}.` : `Balance due: ${inr(due)}.`}`));
     }
+    const canMove = isAdmin ? ['PENDING', 'APPROVED', 'CONFIRMED'].includes((b as any).ledgerStatus ?? b.status) : isOwner && b.status === 'PENDING';
+    const moveBtn = canMove ? h('button', { class: 'btn ghost sm', onclick: () => {
+      const d = h('input', { id: 'mv-date', type: 'date', min: todayIST(), value: b.date });
+      const sl = h('select', { id: 'mv-slot' }, ['FULL_DAY', 'MORNING', 'EVENING'].map((v) => h('option', { value: v, selected: v === b.slot }, slotName(v))));
+      const n = h('input', { id: 'mv-note', placeholder: 'Reason (optional)' });
+      const close = modal('Change the wedding date', h('div', { class: 'grid' }, h('p', { class: 'small mute', style: { margin: 0 } }, 'The new date shows everywhere: this booking, the guest list, the seating plan, receipts, the wheelchair form and the hall calendar.'), field('New date', d), field('Time slot', sl), field('Note', n)),
+        [h('button', { class: 'btn', onclick: (e: Event) => busy(e.currentTarget as HTMLButtonElement, async () => { await store.changeDate(b.id, (d as HTMLInputElement).value, (sl as HTMLSelectElement).value, (n as HTMLInputElement).value || undefined); close(); await draw(); }, 'Date changed.') }, 'Change date')]);
+    } }, 'Change date') : null;
+    const wfUrl = `${WFORM}?${new URLSearchParams({ 'entry.1092542881': b.date, 'entry.428395095': `${b.hallName} · ${b.brideName} & ${b.groomName}` }).toString()}`;
     if (isOwner && ['PENDING', 'APPROVED', 'CONFIRMED'].includes(b.status)) {
       custActions.push(h('button', { class: 'btn red', onclick: () => {
         const n = h('textarea', { id: 'cx-note', placeholder: 'Reason (optional)' });
@@ -469,6 +483,8 @@ async function bookingPage(id: string) {
     render(
       head(`${b.hallName} · ${slotName(b.slot)}`, `${b.brideName} & ${b.groomName}`, `${fmtDate(b.date)} · ${b.eventType ?? 'Wedding'} · about ${b.guestCount} guests`, chip(b.status),
         h('a', { class: 'btn ghost', href: '#guests-' + b.id }, 'Guests'), h('a', { class: 'btn ghost', href: '#seating-' + b.id }, 'Seating')),
+      h('div', { class: 'datebar' }, h('div', null, h('span', { class: 'small mute' }, 'Event date'), h('b', null, `${new Date(b.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${slotName(b.slot)}`)),
+        h('div', { class: 'row' }, moveBtn, ['PENDING', 'APPROVED', 'CONFIRMED'].includes(b.status) ? h('a', { class: 'btn ghost sm', href: wfUrl, target: '_blank', rel: 'noopener' }, 'Reserve wheelchair space') : null)),
       h('div', { class: 'grid g2' },
         h('div', { class: 'card' }, h('h3', null, 'Status'),
           h('ul', { class: 'timeline' }, b.history.map((x) => h('li', null, h('i'), h('div', null,
@@ -505,6 +521,7 @@ async function invoicePage(id: string) {
   const got = await store.getInvoice(id);
   if (!got) return render(empty('Receipt not found'));
   const { invoice: inv, booking: b } = got;
+  if (b && inv.lines?.length) inv.lines = inv.lines.map((l, i) => (i === 0 ? { ...l, label: `${b.hallName}: ${b.eventType ?? 'Wedding'} on ${fmtDate(b.date)} (${slotName(b.slot).toLowerCase()})` } : l));
   const bill = inv.billTo ?? {};
   const doc = h('div', { class: 'invoice', id: 'invoice-doc' },
     h('div', { class: 'row between' }, h('div', null, h('h1', { style: { color: '#a97c2f', margin: 0 } }, 'SHAADI'), h('p', { class: 'mute' }, b?.hallName ?? '')), h('div', { style: { textAlign: 'right' } }, h('h2', { style: { margin: 0 } }, 'Payment receipt'), h('p', null, h('b', null, inv.number), h('br'), fmtDate(inv.issuedAt)))),
@@ -604,6 +621,7 @@ export async function start(make: () => Promise<any>) {
   }
   setStore(s);
   document.body.classList.add('portal-ready');
+  fillHomeDate();
   addEventListener('shaadi:auth', async (e) => {
     if ((e as CustomEvent).detail === 'failed') { open(true); render(empty('Sign-in did not finish', 'Please try again, or use your email and password.', h('a', { class: 'btn', href: '#login' }, 'Back to sign in'))); return; }
     let next = ''; try { next = sessionStorage.getItem('shaadi.next') ?? ''; sessionStorage.removeItem('shaadi.next'); } catch { /* optional */ }
@@ -614,6 +632,19 @@ export async function start(make: () => Promise<any>) {
   await route();
   refreshUnread();
   setInterval(() => { if (!document.hidden) refreshUnread(); }, 60000);
+}
+
+/** The home page's wheelchair form uses the signed-in customer's own wedding date, so every form shows the same date. */
+async function fillHomeDate() {
+  const inp = document.getElementById('axDate') as HTMLInputElement | null;
+  if (!inp || !store.me || inp.value) return;
+  try {
+    const t = todayIST();
+    const next = (await store.myBookings()).filter((b) => ['PENDING', 'APPROVED', 'CONFIRMED'].includes(b.status) && b.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (!next || inp.value) return;
+    inp.value = next.date;
+    for (const ev of ['input', 'change']) inp.dispatchEvent(new Event(ev, { bubbles: true }));
+  } catch { /* the form still works with a date typed by hand */ }
 }
 
 export { refreshUnread, drawNav };

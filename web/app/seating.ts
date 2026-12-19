@@ -202,7 +202,7 @@ export async function seatingPage(bookingId: string) {
   const updBtn: HTMLButtonElement = h('button', { class: 'btn ghost', onclick: () => busy(updBtn, update) }, 'Fit in changes');
   const reloadBtn: HTMLButtonElement = h('button', { class: 'btn ghost sm', onclick: () => busy(reloadBtn, async () => { guests = (await store.guests(b)).filter((g) => g.rsvp !== 'DECLINED'); draw(); }, 'Guest list reloaded.') }, 'Reload guest list');
 
-  render(head(`${b.hallName} · ${st.tableCount} tables of ${CAPACITY}`, `Seating for ${b.brideName} & ${b.groomName}`,
+  render(head(`${b.hallName} · ${new Date(b.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${st.tableCount} tables`, `Seating for ${b.brideName} & ${b.groomName}`,
       'Families sit together, elderly guests get the warm tables away from the doors, wheelchair users sit on the step-free aisle, and keep-apart groups stay 3+ tables apart.',
       h('a', { class: 'btn ghost', href: '#guests-' + b.id }, 'Guest list'), h('a', { class: 'btn ghost', href: '#booking-' + b.id }, 'Booking')),
     h('div', { class: 'card' },

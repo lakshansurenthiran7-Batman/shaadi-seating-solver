@@ -93,6 +93,18 @@ export function checkPayment(b: { total: number; paid?: number | null; refunded?
   return null;
 }
 
+/** Moving a wedding to another date: who may do it, and that the new date and slot are valid. */
+export function checkDateChange(b: { status: Status; date: string; slot: Slot }, date: string, slot: string, today: string, who: 'ADMIN' | 'OWNER', hall?: { blockedDates?: (string | null)[] | null } | null) {
+  if (!['PENDING', 'APPROVED', 'CONFIRMED'].includes(b.status)) return `A ${b.status.toLowerCase()} booking cannot be moved.`;
+  if (who === 'OWNER' && b.status !== 'PENDING') return 'Once the hall has approved your booking, please ask the hall to change the date.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) return 'Choose the new date.';
+  if (date < today) return 'The new date has already passed.';
+  if (!SLOTS.includes(slot as Slot)) return 'Choose a time slot.';
+  if (date === b.date && slot === b.slot) return 'That is already the booking’s date and slot.';
+  if ((hall?.blockedDates ?? []).includes(date)) return 'The hall is closed on that date.';
+  return null;
+}
+
 export const balance = (b: { total: number; paid?: number | null }) => Math.max(0, Math.round(b.total - (b.paid ?? 0)));
 
 export function invoiceNumber(date: Date, seq: string) {
