@@ -41,7 +41,7 @@ function lightSteps(steps, status) {
 const LABEL = { familiesTogether: 'Families sit together', tablesWithinCapacity: 'No table over 10 seats', grandparentsWarm: 'Grandparents warm, out of the draught', wheelchairsOnAisle: 'Wheelchairs on the aisle, with space', unclesApart: 'The uncles at least 3 tables apart', everyoneSeated: 'Everyone seated' };
 
 if (!ON) {
-  setT('#lvMsg', 'The live AWS demo switches on once this site is deployed on AWS Amplify, or run on your computer with npm run local.');
+  setT('#lvMsg', 'The live demo switches on when this site runs on AWS, or on your computer with npm run local.');
   $l('#lvGo').disabled = true;
 } else {
   setT('#lvMsg', LOCAL ? `Connected to ${LOCAL.engine} on this computer.` : 'Connected to AWS.');
@@ -57,13 +57,13 @@ $l('#lvForm').addEventListener('submit', async e => {
   const id = Math.max(...state.groups.map(g => g.id)) + 1, pid = Math.max(...state.groups.flatMap(g => g.guests.map(u => u.id))) + 1;
   const change = { id, name: ($l('#lvName').value.trim() || 'Late family').slice(0, 40), size, elder, wheel: wheel ? 1 : 0, uncle: '', late: true,
     guests: Array.from({ length: size }, (_, k) => ({ id: pid + k, elder: elder && k === 0, wheel: wheel && k === (size > 1 ? 1 : 0) })) };
-  setT('#lvMsg', LOCAL ? 'Starting the workflow on Step Functions Local…' : 'Starting the workflow on AWS…');
+  setT('#lvMsg', LOCAL ? 'Starting the workflow on this computer…' : 'Starting the workflow on AWS…');
   const t0 = performance.now();
   try {
     const run = await call.reseat({ groups: state.groups, plan: state.plan, change });
     const arn = run.executionArn;
     $l('#lvLog').innerHTML = '';
-    const p = document.createElement('p'); p.textContent = 'Step Functions run: '; const c = document.createElement('code'); c.textContent = arn.split(':').pop(); p.append(c); $l('#lvLog').append(p);
+    const p = document.createElement('p'); p.textContent = 'Workflow run: '; const c = document.createElement('code'); c.textContent = arn.split(':').pop(); p.append(c); $l('#lvLog').append(p);
     let st;
     for (let i = 0; i < 120; i++) {
       await new Promise(r => setTimeout(r, 700));
@@ -87,7 +87,7 @@ $l('#lvForm').addEventListener('submit', async e => {
     } else if (st?.status === 'FAILED') {
       setT('#lvMsg', `The workflow stopped at "Rules broken": no seat for ${change.name} keeps every rule, so the plan was not changed. The planner would add a table.`);
       $l('#lvRules').innerHTML = '<li class="x">Not every hard rule could be met, so nothing changed</li>';
-    } else setT('#lvMsg', 'The run is taking longer than expected. Check the Step Functions console.');
+    } else setT('#lvMsg', 'The run is taking longer than expected. Please try again.');
   } catch (err) {
     setT('#lvMsg', 'Could not reach AWS: ' + (err?.message || err));
   } finally { busy = false; $l('#lvGo').disabled = false; }

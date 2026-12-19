@@ -117,7 +117,7 @@ export async function awsStore(): Promise<Store | null> {
         await new Promise((r) => setTimeout(r, 800));
         const r = await ops.reseatStatus(executionArn);
         onStep(r.steps ?? []);
-        if (r.status !== 'RUNNING') return { engine: 'AWS Step Functions', steps: r.steps ?? [], status: r.status, output: r.output, error: r.cause ?? r.error ?? undefined };
+        if (r.status !== 'RUNNING') return { engine: 'AWS', steps: r.steps ?? [], status: r.status, output: r.output, error: r.cause ?? r.error ?? undefined };
       }
       throw new Error('The seating workflow is taking too long. Try again.');
     },

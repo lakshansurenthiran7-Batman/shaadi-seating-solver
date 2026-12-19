@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shaadi Seating Solver</title>
-<meta name="description" content="Seat 400 wedding guests with AWS Amplify, Step Functions and Lambda.">
+<meta name="description" content="Seat 400 wedding guests at a winter wedding: warm seats for grandparents, wheelchair space, feuding uncles apart.">
 <meta name="claude:search" content="A realistic 3D scroll story of a grand palace-style wedding banquet hall where a seating solver places 400 guests: cold air drifts in from the doors and windows, grandparents in shawls sit at warm tables by brass heaters, a glowing step-free route leads a wheelchair from the entrance ramp to its table, two uncles sit apart, and a late RSVP is fitted in. Ends with a floor plan of the wheelchair spaces that shows the step-free route to each one and opens a prefilled Google Form to reserve it, and a link to the hall booking Google Form. Like an Apple-style scrollytelling page rendered in WebGL with marble floors and crystal chandeliers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -124,7 +124,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
 <section id="live">
   <div class="wrap">
     <h2>Run a late RSVP on AWS.</h2>
-    <p class="sub">Send a late family to the real backend. Step Functions runs the re-seat workflow, Lambda does the seating maths, and the new plan comes back here through the Amplify API.</p>
+    <p class="sub">Send a late family to the real backend. The re-seat workflow scores the hall, repairs the plan or re-solves it, checks every rule, and the new plan comes back here.</p>
     <div class="lv">
       <div class="lvcard">
         <h3>A family RSVPs late</h3>
@@ -139,7 +139,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
         <p id="lvMsg" role="status"></p>
       </div>
       <div class="lvcard">
-        <div class="svc2"><b style="color:#ff9900">AWS Amplify · API</b><b style="color:#e7157b">Step Functions · workflow</b><b style="color:#ed7100">Lambda · solver</b></div>
+        <div class="svc2"><b style="color:#ff9900">API</b><b style="color:#e7157b">Workflow</b><b style="color:#ed7100">Solver</b></div>
         <div class="flow2" id="lvFlow"><span data-s="ScoreHall">Score hall</span><i>→</i><span data-s="RepairOrSolve" class="sfx">Repair or solve?</span><i>→</i><span data-s="RepairPlan">Repair</span><span data-s="FullSolve">Full solve</span><i>→</i><span data-s="CheckRules">Check rules</span><i>→</i><span data-s="PublishPlan">Published</span><span data-s="RulesBroken">Rules broken</span></div>
         <div id="lvOut">
           <div><b id="oTable">–</b><span>Table for the late family</span></div>
@@ -148,7 +148,7 @@ nav .wc{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;bo
           <div><b id="oTime">–</b><span>Workflow time</span></div>
         </div>
         <ul class="rules2" id="lvRules"></ul>
-        <p id="lvLog">Each run shows up in the Step Functions console with every step's input and output.</p>
+        <p id="lvLog">Each run lists every step it took, with its input and output.</p>
       </div>
     </div>
   </div>
@@ -260,7 +260,7 @@ footer{padding:36px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
   </div>
 </section>
 
-<footer><div class="wrap">Shaadi Seating Solver · built on AWS Amplify, Step Functions and Lambda · The hall and guests shown are sample data.</div></footer>
+<footer><div class="wrap">Shaadi Seating Solver · The hall and guests shown are sample data.</div></footer>
 
 <script>
 {

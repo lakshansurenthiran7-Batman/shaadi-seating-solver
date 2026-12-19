@@ -105,7 +105,7 @@ const readBody = (req) => new Promise((res, rej) => { let b = ''; req.on('data',
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
-    if (url.pathname === '/local/health') return send(res, 200, { ok: true, engine: SKIP_INFRA ? 'a test Step Functions endpoint' : 'AWS Step Functions Local and SAM CLI Lambda', stateMachineArn: machineArn });
+    if (url.pathname === '/local/health') return send(res, 200, { ok: true, engine: SKIP_INFRA ? 'a test workflow endpoint' : 'the AWS workflow and solver', stateMachineArn: machineArn });
     if (url.pathname === '/local/reseat' && req.method === 'POST') return send(res, 200, await startReseat({ arguments: { payload: await readBody(req) } }));
     if (url.pathname === '/local/status') return send(res, 200, await getReseat({ arguments: { executionArn: url.searchParams.get('arn') ?? '' } }));
     if (url.pathname === '/amplify_outputs.json') return send(res, 404, { error: 'not on AWS' });
