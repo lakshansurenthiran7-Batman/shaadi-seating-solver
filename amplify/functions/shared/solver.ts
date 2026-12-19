@@ -16,8 +16,9 @@ export const UNCLE_GAP = 3;
 
 export class NoRoom extends Error { constructor(msg: string) { super(msg); this.name = 'NoRoom'; } }
 
-export function scoreHall(): Table[] {
-  const T: Table[] = [];
+/** Scores the banquet hall's tables. `count` (1–50) keeps that many tables, nearest the stage first, for smaller weddings. */
+export function scoreHall(count = 50): Table[] {
+  let T: Table[] = [];
   ROWS.forEach((y, r) => COLS.forEach((x, c) => {
     let h = 0, d = 0;
     for (const [a, b, w] of HEAT) h += w * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / 57800);
@@ -26,7 +27,10 @@ export function scoreHall(): Table[] {
   }));
   const mh = Math.max(...T.map(t => t.heat)), md = Math.max(...T.map(t => t.draft));
   T.forEach(t => { t.heat /= mh; t.draft /= md; t.comfort = t.heat * .6 + (1 - t.draft) * .4; });
-  [...T].sort((a, b) => b.comfort - a.comfort).forEach((t, k) => { t.warm = k < WARM_TABLES; });
+  const n = Math.max(1, Math.min(T.length, Math.floor(count) || T.length));
+  if (n < T.length) T = T.filter(t => t.r * COLS.length + t.c < n).map((t, i) => ({ ...t, i, id: i + 1 }));
+  const warm = n === 50 ? WARM_TABLES : Math.max(1, Math.round(n * WARM_TABLES / 50));
+  [...T].sort((a, b) => b.comfort - a.comfort).forEach((t, k) => { t.warm = k < warm; });
   return T;
 }
 

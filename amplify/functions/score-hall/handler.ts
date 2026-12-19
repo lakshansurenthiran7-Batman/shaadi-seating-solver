@@ -5,7 +5,7 @@ export const handler = async (event: any) => {
   const groups = event?.useSample || !event?.groups ? sampleGroups() : readGroups(event.groups);
   const change = event?.change ? readGroups([event.change])[0] : null;
   if (change) change.late = true;
-  const tables = scoreHall();
+  const tables = scoreHall(Number(event?.tableCount) || 50);
   return {
     groups,
     plan: event?.plan ?? null,
