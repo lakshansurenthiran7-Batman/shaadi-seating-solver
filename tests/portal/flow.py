@@ -132,6 +132,14 @@ try:
     print('dash:', p.inner_text('#portal .grid.g4').replace('\n', ' '))
     for hsh in ['admin-payments', 'admin-users', 'admin-audit', 'alerts']:
         p.goto(ADM + '#' + hsh); p.wait_for_timeout(1000); shot(p, '16_' + hsh)
+    leaks = []
+    for url in [ADM + '#admin', ADM + '#admin-bookings', ADM + '#admin-halls', ADM + '#admin-payments', ADM + '#admin-users', ADM + '#admin-audit', ADM + '#account', ADM + b1, BASE + '#my', BASE + '#account', BASE + '#halls']:
+        p.goto(url); p.wait_for_timeout(1200)
+        if p.locator('tr.click').count() and 'audit' not in url: pass
+        t = p.inner_text('#portal')
+        if 'Lakshan' in t or 'lakshan@' in t: leaks.append(url.split('/')[-1])
+    print('owner name shown on:', leaks or 'nowhere')
+    p.goto(ADM + '#admin-audit'); p.wait_for_timeout(1000); print('audit sample:', p.inner_text('#portal table')[:200].replace('\n', ' | '))
     print('admin site nav:', p.inner_text('#plinks').replace('\n', ' | '))
     p.goto(ADM + '#my'); p.wait_for_timeout(800); print('admin site #my ->', p.evaluate('location.hash'))
     p.goto(BASE + '#my'); p.wait_for_timeout(1000); print('client site nav (owner):', p.inner_text('#plinks').replace('\n', ' | '))

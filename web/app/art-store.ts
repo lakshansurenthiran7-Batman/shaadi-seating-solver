@@ -38,13 +38,15 @@ export async function artifactStore(): Promise<Store | null> {
     editor = !!(await user.canEdit());
     const canWrite = (await user.can?.('data.write')) ?? true;
     try { const p = await user.me(); myName = p?.name || ''; myEmail = p?.email || ''; } catch { /* names are optional */ }
+    // The hall owner is shown and recorded only as "Admin": their own name and email never appear on either site.
+    if (owner) { myName = 'Admin'; myEmail = ''; }
     if (!uid) return (s.me = null);
     let hallAdmin = false;
     if (editor && !owner) hallAdmin = (await all(halls())).some((h: Hall) => (h.adminIds ?? []).includes(uid!));
     const prof = await db.doc(`people/${uid}`).get().catch(() => null);
     const pd: any = prof?.exists ? prof.data() : {};
     const roles: Me['roles'] = owner ? ['SUPER_ADMIN', 'CUSTOMER'] : hallAdmin ? ['HALL_ADMIN', 'CUSTOMER'] : ['CUSTOMER'];
-    s.account = { id: uid, email: pd.email || myEmail, name: pd.name || myName, phone: pd.phone || '', city: pd.city || '', registered: !!pd.registeredAt, roles, isSuper: owner, isHallAdmin: hallAdmin, isAdmin: owner || hallAdmin, canWrite: canWrite !== false };
+    s.account = { id: uid, email: owner ? '' : pd.email || myEmail, name: owner ? 'Admin' : pd.name || myName, phone: owner ? '' : pd.phone || '', city: owner ? '' : pd.city || '', registered: !!pd.registeredAt, roles, isSuper: owner, isHallAdmin: hallAdmin, isAdmin: owner || hallAdmin, canWrite: canWrite !== false };
     // SHAADI keeps its own logged-in state on top of the Claude account, so people can log out of SHAADI on a shared device.
     s.me = session() === 'in' ? s.account : null;
     return s.me;
@@ -163,10 +165,10 @@ export async function artifactStore(): Promise<Store | null> {
       for (const b of (await allBookings()).filter((x) => x.hallId === hallId)) await db.doc(`people/${b.customerOwner}/bookings/${b.id}`).update({ adminIds: [...ids] });
       await audit(remove ? 'HALL_ADMIN_REMOVED' : 'HALL_ADMIN_ADDED', hallId, { person: who });
     },
-    async peopleSearch(q) { const r = (await user.search?.(q)) ?? []; return r.map((x: any) => ({ id: x.id, label: [x.name, x.email].filter(Boolean).join(' · ') || 'Someone' })); },
+    async peopleSearch(q) { const r = (await user.search?.(q)) ?? []; return r.map((x: any) => ({ id: x.id, label: owner && x.id === uid ? 'Admin' : [x.name, x.email].filter(Boolean).join(' · ') || 'Someone' })); },
     async peopleNames(ids) {
       const ps = (await user.profiles?.(ids)) ?? {};
-      return Object.fromEntries(ids.map((i) => [i, [ps[i]?.name, ps[i]?.email].filter(Boolean).join(' · ') || 'Someone']));
+      return Object.fromEntries(ids.map((i) => [i, owner && i === uid ? 'Admin' : [ps[i]?.name, ps[i]?.email].filter(Boolean).join(' · ') || 'Someone']));
     },
     async availability(hallId, month) {
       const taken: Record<string, string[]> = {};
