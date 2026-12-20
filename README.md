@@ -6,6 +6,8 @@ Built on **AWS Amplify**, **AWS Step Functions** and **AWS Lambda**.
 
 **Live on AWS Amplify:** https://main.d3b6ycz37t5ktw.amplifyapp.com · Admin site: https://main.d3b6ycz37t5ktw.amplifyapp.com/admin.html
 
+**Halls:** a fresh install starts with two sample halls, *SHAADI Grand Hall* (500 guests) and *SHAADI Garden Pavilion* (200 guests), added the first time the admin opens the admin site. Their prices are samples. The admin adds more with **Add a new hall** on the dashboard or the Halls page.
+
 [![Deploy to AWS Amplify](https://oneclick.amplifyapp.com/button.svg)](https://console.aws.amazon.com/amplify/home#/deploy?repo=https://github.com/lakshansurenthiran7-Batman/shaadi-seating-solver)
 
 The whole backend is an **AWS Amplify Gen 2** app in [`amplify/`](amplify/): Amplify Auth (sign-in, Admin and Client roles), Amplify Data (halls, bookings, guests, payments, seating plans), Amplify Storage (hall photos), Amplify Functions (10 Lambda functions) and the Step Functions seating workflow. Amplify Hosting builds and serves the site from [`amplify.yml`](amplify.yml). The button above deploys all of it into your own AWS account.
