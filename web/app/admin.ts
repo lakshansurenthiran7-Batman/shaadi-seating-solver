@@ -19,7 +19,32 @@ async function copyCsv(name: string, rows: (string | number)[][]) {
 
 // ---------- Dashboard ----------
 
+// Two starter halls, so a fresh install is never empty. They are added once, the first time the
+// super admin opens the admin site with no halls at all; prices are samples the owner can change.
+const STARTER_HALLS: Partial<Hall>[] = [
+  { name: 'SHAADI Grand Hall', capacity: 500, tableCount: 50, seatsPerTable: 10, priceFullDay: 250000, priceHalfDay: 150000, advancePercent: 20,
+    description: 'The palace-style winter banquet hall from the 3D tour: 50 round tables of 10, warm tables by the brass heaters for grandparents, and a glowing step-free aisle for wheelchairs. Sample prices: the owner can change them.',
+    facilities: ['Step-free wheelchair aisle', 'Warm tables by heaters', '50 round tables', 'Winter-ready'] },
+  { name: 'SHAADI Garden Pavilion', capacity: 200, tableCount: 20, seatsPerTable: 10, priceFullDay: 120000, priceHalfDay: 70000, advancePercent: 20,
+    description: 'A smaller garden pavilion for intimate weddings and receptions, with a heated tent for winter evenings. Sample prices: the owner can change them.',
+    facilities: ['Step-free entry', 'Garden lawn', 'Heated tent', 'Parking'] },
+];
+let starterTried = false;
+async function ensureStarterHalls() {
+  const me = store.me;
+  if (!me?.isSuper || starterTried) return;
+  starterTried = true;
+  try {
+    if ((await store.listHalls()).length) return;
+    for (const x of STARTER_HALLS) await store.saveHall({ ...x, enabled: true, photos: [], blockedDates: [] });
+    toast('Added 2 starter halls. Change their prices and photos under Halls.');
+  } catch (e: any) { toast('Could not add the starter halls: ' + (e?.message ?? e), 'err'); }
+}
+let openNewHall = false;
+export const addNewHall = () => { openNewHall = true; if (location.hash === '#admin-halls') adminHalls(); else location.hash = 'admin-halls'; };
+
 export async function adminDashboard() {
+  await ensureStarterHalls();
   const s = await store.stats();
   const t = s.totals;
   const charts: Chart[] = [];
@@ -28,7 +53,7 @@ export async function adminDashboard() {
   const occ = h('div', { class: 'bars' }, s.occupancy.length ? s.occupancy.map((o: any) => h('div', { class: 'r' }, h('span', null, o.name), h('div', null, h('i', { style: { width: Math.max(2, Math.min(100, o.percent)) + '%' } })), h('em', null, o.percent + '%'))) : h('p', { class: 'mute' }, 'No halls yet.'));
   const stat = (n: string | number, label: string, href?: string) => h(href ? 'a' : 'div', { class: 'card stat', ...(href ? { href } : {}) }, h('b', null, n), h('span', null, label));
   render(head(s.scope === 'ALL' ? 'All halls' : 'Your halls', 'Dashboard', `Live figures from ${store.kind === 'aws' ? 'DynamoDB' : 'the SHAADI database'}. Updated ${fmtTime(new Date().toISOString())}.`,
-      h('button', { class: 'btn ghost', onclick: () => adminDashboard() }, 'Refresh')),
+      h('div', { class: 'row' }, store.me?.isSuper ? h('button', { class: 'btn', onclick: addNewHall }, 'Add a new hall') : h('span'), h('button', { class: 'btn ghost', onclick: () => adminDashboard() }, 'Refresh'))),
     h('div', { class: 'grid g4' },
       stat(t.halls, 'marriage halls', '#admin-halls'), stat(t.bookings, 'bookings in total', '#admin-bookings'),
       stat(t.pending, 'requests waiting', '#admin-bookings'), stat(t.confirmed, 'confirmed bookings', '#admin-bookings'),
@@ -216,6 +241,7 @@ async function adminsBox(x: Hall, redraw: () => void) {
 
 export async function adminHalls() {
   const me = store.me!;
+  await ensureStarterHalls();
   const all = (await store.listHalls()).filter((x) => me.isSuper || (x.adminIds ?? []).includes(me.id)).sort((a, b) => a.name.localeCompare(b.name));
   const holder = h('div');
   const open = async (x: Hall | null) => {
@@ -233,13 +259,14 @@ export async function adminHalls() {
     holder.replaceChildren(...parts);
     holder.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  render(head(me.isSuper ? 'All halls' : 'Your halls', 'Marriage halls', 'Edit details, prices, photos, closed dates and who manages each hall.', me.isSuper ? h('button', { class: 'btn', onclick: () => open(null) }, 'Add a hall') : h('span')),
+  render(head(me.isSuper ? 'All halls' : 'Your halls', 'Marriage halls', 'Edit details, prices, photos, closed dates and who manages each hall.', me.isSuper ? h('button', { class: 'btn', onclick: () => open(null) }, 'Add a new hall') : h('span')),
     all.length ? h('div', { class: 'grid g3' }, all.map((x) => h('div', { class: 'card hallcard' }, hallPhoto(x), h('div', { class: 'in' },
       h('div', { class: 'row between' }, h('h3', null, x.name), x.enabled === false ? h('span', { class: 'chip s-cancelled' }, 'Hidden') : h('span', { class: 'chip s-confirmed' }, 'Open')),
       h('p', { class: 'small mute' }, `${x.city ?? ''} · ${x.capacity} guests · ${inr(x.priceFullDay)} a day`),
       h('div', { class: 'row' }, h('button', { id: 'hall-open-' + x.id, class: 'btn dark sm', onclick: () => open(x) }, 'Manage'), h('a', { class: 'btn ghost sm', href: '#hall-' + x.id }, 'View page')))))) :
       h('div', { class: 'card' }, empty('No halls yet', me.isSuper ? 'Add your first marriage hall.' : 'The super admin has not given you a hall yet.')),
     h('div', { style: { marginTop: '18px' } }, holder));
+  if (openNewHall && me.isSuper) { openNewHall = false; open(null); }
 }
 
 // ---------- Payments ----------

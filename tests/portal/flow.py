@@ -31,8 +31,12 @@ try:
     p.goto(BASE); p.evaluate("localStorage.clear()")
     # 1. Owner adds a hall
     as_user('owner', 'admin-halls')
-    shot(p, '01_admin_halls_empty')
-    p.get_by_role('button', name='Add a hall').click()
+    p.wait_for_timeout(1500)
+    shot(p, '01_admin_halls_starter')
+    print('starter halls:', [t for t in p.locator('.hallcard h3').all_inner_texts()])
+    p.goto(ADM + '#admin'); p.wait_for_timeout(1500)
+    p.get_by_role('button', name='Add a new hall').first.click(); p.wait_for_timeout(1500)
+    print('dashboard button opens form:', p.evaluate('location.hash'), p.locator('#hf-name').count())
     p.fill('#hf-name', 'Sri Krishna Mahal'); p.fill('#hf-city', 'Coimbatore'); p.fill('#hf-addr', 'Avinashi Road, Coimbatore'); p.fill('#hf-cap', '500')
     p.fill('#hf-tables', '50'); p.fill('#hf-full', '250000'); p.fill('#hf-half', '150000'); p.fill('#hf-adv', '20')
     p.fill('#hf-fac', 'AC, Parking for 150 cars, Dining hall for 300, Bridal room, Ramp and wide aisles'); p.fill('#hf-desc', 'A palace-style banquet hall with brass heaters by the stage.')
@@ -43,7 +47,7 @@ try:
     # 2. Customer books
     as_user('cust1', 'halls')
     shot(p, '03_halls')
-    p.locator('a.hallcard').first.click(); p.wait_for_timeout(800)
+    p.locator('a.hallcard', has_text='Sri Krishna Mahal').first.click(); p.wait_for_timeout(800)
     shot(p, '04_hall_page')
     p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(600)
     login_if_needed()
@@ -56,12 +60,12 @@ try:
     shot(p, '06_booking_pending')
     b1 = p.evaluate("location.hash"); print('booking 1', b1)
     # duplicate request blocked
-    p.goto(BASE + '#book-' + p.evaluate("JSON.parse(localStorage.mockdb) && Object.keys(JSON.parse(localStorage.mockdb)).find(k=>k.startsWith('halls/')).split('/')[1]")); p.wait_for_timeout(800)
+    p.goto(BASE + '#book-' + p.evaluate("JSON.parse(localStorage.mockdb) && Object.entries(JSON.parse(localStorage.mockdb)).find(([k,v])=>k.startsWith('halls/') && JSON.stringify(v).includes('Sri Krishna Mahal'))[0].split('/')[1]")); p.wait_for_timeout(800)
     p.fill('#bk-bride', 'Priya'); p.fill('#bk-groom', 'Karthik'); p.fill('#bk-name', 'Priya'); p.fill('#bk-phone', '9876543210'); p.fill('#bk-email', 'priya@example.com'); p.fill('#bk-date', '2027-02-14'); p.fill('#bk-guests', '300')
     p.get_by_role('button', name='Send booking request').click(); p.wait_for_timeout(800)
     print('duplicate:', p.inner_text('#portal .err'))
     # 3. Second customer wants the same evening
-    as_user('cust2', 'halls'); p.locator('a.hallcard').first.click(); p.wait_for_timeout(600); p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(500); login_if_needed()
+    as_user('cust2', 'halls'); p.locator('a.hallcard', has_text='Sri Krishna Mahal').first.click(); p.wait_for_timeout(600); p.get_by_role('link', name='Request a booking').click(); p.wait_for_timeout(500); login_if_needed()
     p.fill('#bk-bride', 'Ananya'); p.fill('#bk-groom', 'Rahul'); p.fill('#bk-name', 'Arjun Mehta'); p.fill('#bk-phone', '9876500000'); p.fill('#bk-email', 'arjun@example.com'); p.fill('#bk-date', '2027-02-14'); p.select_option('#bk-slot', 'EVENING'); p.fill('#bk-guests', '200')
     p.get_by_role('button', name='Send booking request').click(); print('cust2 request:', toast_text()); p.wait_for_timeout(500)
     # 4. Owner approves the first, the second clashes
