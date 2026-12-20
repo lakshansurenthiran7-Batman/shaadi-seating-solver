@@ -4,6 +4,10 @@ Seat 400 guests at a winter wedding. Grandparents get warm seats away from the d
 
 Built on **AWS Amplify**, **AWS Step Functions** and **AWS Lambda**.
 
+[![Deploy to AWS Amplify](https://oneclick.amplifyapp.com/button.svg)](https://console.aws.amazon.com/amplify/home#/deploy?repo=https://github.com/lakshansurenthiran7-Batman/shaadi-seating-solver)
+
+The whole backend is an **AWS Amplify Gen 2** app in [`amplify/`](amplify/): Amplify Auth (sign-in, Admin and Client roles), Amplify Data (halls, bookings, guests, payments, seating plans), Amplify Storage (hall photos), Amplify Functions (10 Lambda functions) and the Step Functions seating workflow. Amplify Hosting builds and serves the site from [`amplify.yml`](amplify.yml). The button above deploys all of it into your own AWS account.
+
 On top of the 3D story sits a full wedding-hall booking system: customer sign-up and login (email and password, plus optional Google, Apple, Facebook and Amazon sign-in), halls with photos and a free-dates calendar, booking requests that cannot overlap, admin approval, payments (manual or Razorpay test mode, verified on the server) with PDF receipts, guest lists with CSV/Excel import, the seating planner on real guests, email notifications, a dashboard with charts, and an audit log.
 
 ## Where AWS fits
